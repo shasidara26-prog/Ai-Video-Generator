@@ -1,5 +1,7 @@
 # AI Video Generator
 
+**Start here** — [Project status and developer handoff](PROJECT_STATUS.md). Read it before starting work and update it in the commits included in every push.
+
 [API design](docs/API_DESIGN.md) · [OpenAPI contract](docs/openapi.json) · [MongoDB design](docs/DB_DESIGN.md)
 
 Local TypeScript planner and scene narration. The existing Excel renderer in samples is a separate prototype. The new planner produces animation instructions, not rendered video.

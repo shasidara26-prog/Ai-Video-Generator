@@ -1,0 +1,8 @@
+{
+  "name": "@video/fixtures",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@video/planner": "workspace:*"
+  }
+}

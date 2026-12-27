@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Forma — Video studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;width:min(89%,1440px);font:16px Arial,sans-serif;color:#101113;background:white}header,nav,footer,figcaption{display:flex;align-items:center;justify-content:space-between;gap:12px}header{height:88px}strong{font-size:32px;letter-spacing:-2px}a,button{font:inherit;text-decoration:none;cursor:pointer;color:inherit;border:0;background:transparent;padding:0}nav a,button{border:1px solid #ccc;border-radius:12px;padding:15px 21px;font-weight:600;font-size:15px}.primary{background:#101113;color:white;border-color:#101113}header a{border-radius:50px;padding:12px 19px}a:hover,button:hover{opacity:.76}h1{font-size:clamp(54px,6.1vw,100px);letter-spacing:-.071em;line-height:1;margin:clamp(38px,6vh,90px) 0 21px;font-weight:500;text-wrap:balance}p{font-size:clamp(18px,1.6vw,24px);line-height:1.45;letter-spacing:-.03em;color:#53565d;margin:0 0 30px;text-wrap:balance}figure{margin:clamp(38px,6vh,85px) 0 0}video{width:100%;aspect-ratio:16/9;display:block;border-radius:12px;background:#064451}figcaption,footer{font-size:14px;color:#51545b;margin:14px 0 50px}footer{border-top:1px solid #ddd;padding-top:24px}select{font:inherit;border:0;background:white;color:inherit} @media(max-width:600px){header{height:70px}nav a,button{font-size:14px;padding:13px}video{object-fit:contain}video:fullscreen{object-fit:contain}figcaption{font-size:12px}footer{flex-wrap:wrap}}
+</style>
+<header><strong>Forma</strong><nav><a class="primary" href="Ripple.html">Open studio ↗</a></nav></header>
+<main><h1>From first idea to final cut.</h1><p>Create videos with AI, fine-tune each scene and schedule your next post.</p>
+<nav style="justify-content:start"><a class="primary" href="Ripple.html">Start creating</a><button id="watch">▷ &nbsp; Watch reel</button></nav>
+<figure><video controls muted playsinline loop preload="auto" poster="OpenWater.jpg" aria-label="A red sailboat at sea, an editing timeline and the final vertical film" src="OpenWater.mp4"></video><figcaption><span>Open water &nbsp; / &nbsp; Studio reel</span><span>00:12 &nbsp; · &nbsp; Silent</span></figcaption></figure></main>
+<footer><label>Preview name &nbsp; <select><option>Forma</option><option>Sceneweave</option><option>Cutloom</option><option>Takefield</option><option>Framewell</option><option>Folio Motion</option><option>Storywake</option><option>Motionbay</option><option>Scenora</option></select></label>Homepage concept</footer>
+<script>
+const v=document.querySelector('video'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
+if(!reduce)v.play().catch(()=>{})
+document.querySelector('#watch').onclick=()=>{v.currentTime=0;v.play();v.scrollIntoView({block:'center',behavior:reduce?'instant':'smooth'})}
+document.querySelector('select').onchange=e=>{const name=e.target.value;document.querySelector('strong').textContent=name;document.title=name+' — Video studio';window.scrollTo(0,0)}
+</script></html>

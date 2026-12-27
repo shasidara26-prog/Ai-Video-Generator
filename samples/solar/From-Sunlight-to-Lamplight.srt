@@ -1,0 +1,60 @@
+1
+00:00:00,000 --> 00:00:01,764
+How can sunlight on a rooftop
+
+2
+00:00:01,764 --> 00:00:03,703
+light a lamp in your living room?
+
+3
+00:00:03,703 --> 00:00:05,073
+Solar cells in the panel
+
+4
+00:00:05,073 --> 00:00:07,198
+produce direct current, or DC.
+
+5
+00:00:07,198 --> 00:00:08,464
+The lamp in our example
+
+6
+00:00:08,464 --> 00:00:10,298
+plugs into a wall socket.
+
+7
+00:00:10,298 --> 00:00:11,482
+An inverter converts
+
+8
+00:00:11,482 --> 00:00:12,492
+the direct current into
+
+9
+00:00:12,492 --> 00:00:14,722
+alternating current, or AC,
+
+10
+00:00:14,722 --> 00:00:15,558
+for the home.
+
+11
+00:00:15,558 --> 00:00:16,649
+Close the switch
+
+12
+00:00:16,649 --> 00:00:18,332
+and the circuit is complete.
+
+13
+00:00:18,332 --> 00:00:20,225
+Electricity powers the lamp,
+
+14
+00:00:20,225 --> 00:00:21,873
+which converts electrical energy
+
+15
+00:00:21,873 --> 00:00:23,700
+into light and heat.
+

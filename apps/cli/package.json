@@ -1,0 +1,8 @@
+{
+  "name": "@video/cli",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@video/planner": "workspace:*"
+  }
+}

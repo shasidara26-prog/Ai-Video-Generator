@@ -1,0 +1,81 @@
+# AI Video Generator
+
+[API design](docs/API_DESIGN.md) · [OpenAPI contract](docs/openapi.json) · [MongoDB design](docs/DB_DESIGN.md)
+
+Local TypeScript planner and scene narration. The existing Excel renderer in samples is a separate prototype. The new planner produces animation instructions, not rendered video.
+
+Use Node 24.12+ and pnpm 11 from the repository root. Install with `pnpm install --frozen-lockfile`. When using the existing sandbox store, append `--store-dir .pnpm-store`. Keep keys in an untracked .env using .env.example as a guide. A blank voice ID uses Brian. The local model selection takes precedence over the Eleven v3 fallback.
+
+## Local application scaffold
+
+Run commands from the repository root. Use Node 24.12+ and pnpm 11. Keep the root .env private. The web config reads only API_PORT for its same-origin proxy. Leave MONGODB_URI unset for a lightweight start.
+
+```sh
+pnpm dev
+```
+
+Open [the homepage](http://127.0.0.1:3000) for the showreel and studio preview. For diagnostics open [the status page](http://127.0.0.1:3000/status) and expand connection details. The web page uses TanStack Query to read [API health](http://127.0.0.1:4000/api/v1/health) through the Next.js proxy. Redux Toolkit holds UI state. The status page is a development check. The existing design prototypes live in docs/designs.
+
+| Package | Responsibility |
+| --- | --- |
+| apps/web | Next.js App Router, React, Tailwind |
+| apps/api | Express HTTP service with optional Mongoose connection |
+| apps/worker | BullMQ diagnostic consumer |
+| packages/runtime | Server configuration validation with Zod |
+| apps/cli and packages/planner | Existing standalone generation workflow |
+
+## Local services
+
+Stop the lightweight run first. For local testing only, Docker Compose exposes unauthenticated MongoDB and Redis on loopback. Copy just the local service variables from .env.example into your root .env without overwriting existing keys. Set MONGODB_URI after the database is available. API_PORT defaults to 4000. Restart development or rebuild the web app when changing that port.
+
+```sh
+pnpm infra:up
+pnpm dev:all
+```
+
+In a second terminal run `pnpm smoke:queue` to send a diagnostic ping and verify a worker reply. Check that the status page reports MongoDB connected. Stop the apps with Ctrl+C and run `pnpm infra:down` to stop services while preserving volumes. A configured but unreachable database prevents API startup. Redis is only required for worker commands.
+
+`pnpm check` checks both TypeScript projects and lint rules. `pnpm test` includes a temporary loopback HTTP server. `pnpm build` builds the web app for production. The API and worker run TypeScript directly with Node. The scaffold makes no AI calls. Authentication, project persistence, video queues and publishing remain future work.
+
+## Offline CLI
+
+```sh
+pnpm check
+pnpm test
+pnpm generate --fixture solar
+pnpm generate --fixture broken
+```
+
+The last command intentionally exits with an unsupported component and missing cue. Other case names are internet, ai, sky and rockets. They test instructions only. They do not verify scientific accuracy.
+
+## Live generation
+
+```sh
+pnpm generate --topic "How do solar panels work?" --duration 30
+```
+
+Use 30, 45 or 60 seconds. Alternatively pass `--brief path.json` with supplied evidence. Gemini receives the brief including excerpts. Do not include sensitive data.
+
+```json
+{
+  "topic": "What does a solar inverter do?",
+  "audience": "Beginners",
+  "duration": 30,
+  "sources": [
+    {
+      "id": "DOE",
+      "source": "https://www.energy.gov/cmei/systems/solar-photovoltaic-system-design-basics",
+      "excerpt": "Summary. An inverter converts DC electricity from photovoltaic panels to AC electricity for household loads."
+    }
+  ]
+}
+```
+
+1. Inspect outputs/RUN/review.md, report.json and evidence.json. Source references are supplied by the creator. There is no automatic retrieval or fact checking. Gemini gets at most one structural repair attempt. Cached responses include token usage.
+2. Edit script.json, storyboard.json or the sources in brief.json as needed. Run `pnpm generate --review RUN` to revalidate and get a fresh approval fingerprint. RUN is the printed 16-character folder name.
+3. After checking claims and scene instructions, use the printed `pnpm generate --narrate RUN --approve HASH` command. This sends the narration to ElevenLabs and can consume credits. Approval guards against accidental script changes. It is not authentication or publishing permission.
+4. Inspect the individual MP3s and audio.json. Cue seconds and zero-based frames at 30 fps are relative to each scene. Duration is the sum of provider alignments before transitions. A difference above 10% is flagged. Verify the actual decoded media before export.
+
+Outputs and the audio cache stay local and are ignored by Git. Repeated generation with the same inputs reopens local edits. If a draft is incomplete, restore the missing file before retrying. Reviewing or narrating a changed or invalid plan marks previous audio stale and incomplete. Identical audio requests reuse validated cached results. Invalid cached responses move to .json.invalid before a fresh request, which can consume credits. If an ambiguous provider failure leaves a .pending marker without a cached result, reconcile usage before removing that marker and retrying. Preserve cached files when debugging. Do not run concurrent edits on the same draft.
+
+See [the system design](docs/SYSTEM_DESIGN.md), [the PRD](docs/PRD.md) and [the pipeline strategy](docs/PIPELINE_STRATEGY.md) for the later rendering and publishing milestones.

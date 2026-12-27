@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+node_modules/
+samples/vba-test/output/
+outputs/
+.pnpm-store/
+
+.next/
+next-env.d.ts
+*.tsbuildinfo

@@ -1,0 +1,17 @@
+{
+  "name": "@video/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=../../.env main.ts",
+    "start": "node --env-file-if-exists=../../.env main.ts"
+  },
+  "dependencies": {
+    "express": "5",
+    "mongoose": "9",
+    "@video/runtime": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/express": "5"
+  }
+}

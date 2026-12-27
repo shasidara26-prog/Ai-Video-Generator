@@ -1,0 +1,29 @@
+{
+  "name": "ai-video-generator",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=24.12"
+  },
+  "scripts": {
+    "generate": "node apps/cli/main.ts",
+    "test": "node --test --test-isolation=none tests/*.test.ts",
+    "check": "tsc --noEmit && pnpm --filter @video/web check && eslint apps packages tests",
+    "format": "prettier --write apps packages tests fixtures",
+    "dev": "pnpm --parallel --filter @video/web --filter @video/api dev",
+    "dev:all": "pnpm --parallel --filter @video/web --filter @video/api --filter @video/worker dev",
+    "build": "pnpm --filter @video/web build",
+    "infra:up": "docker compose up -d --wait",
+    "infra:down": "docker compose down",
+    "smoke:queue": "pnpm --filter @video/worker smoke"
+  },
+  "devDependencies": {
+    "@video/planner": "workspace:*",
+    "@types/node": "^24",
+    "typescript": "^5.9",
+    "prettier": "^3",
+    "eslint": "^9",
+    "typescript-eslint": "^8"
+  }
+}

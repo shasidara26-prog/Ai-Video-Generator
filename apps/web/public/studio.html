@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Forma · Ripple motion study</title>
+<style>
+*{box-sizing:border-box}body{--bg:#fff;--fg:#16171c;--sub:#696b79;--edge:#e5e6ed;--soft:#f6f7fa;--wave:76,68,245;margin:0;background:var(--bg);color:var(--fg);font:15px Arial,sans-serif;transition:background .35s,color .35s}
+body.dark{--bg:#111217;--fg:#fafaff;--sub:#afb1c0;--edge:#343540;--soft:#1e1f29;--wave:158,151,255}
+header,footer,.row,button,label{display:flex;align-items:center;gap:10px}header,footer{justify-content:space-between;padding:26px 4vw}header{font-size:25px;font-weight:700;letter-spacing:-1.4px}
+svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}button,select{font:inherit;cursor:pointer;color:inherit;background:none;border:none}button{justify-content:center;border-radius:40px;padding:10px 14px;font-size:14px}button:hover,label:hover{background:var(--soft)}button:focus-visible,select:focus-visible{outline:2px solid #7970fe}#theme{border:1px solid var(--edge);padding:10px}
+main{width:min(820px,90vw);margin:auto;padding:clamp(38px,13vh,180px) 0 70px;text-align:center}
+h1{font-size:clamp(37px,5.3vw,76px);letter-spacing:-.066em;line-height:1.05;margin:0 0 75px;font-weight:600}
+section{position:relative;border:1px solid var(--edge);border-radius:26px;padding:21px;background:var(--bg);box-shadow:0 18px 55px #3432640c,0 4px 10px #34326408;transition:box-shadow .4s}
+section:focus-within{box-shadow:0 18px 60px rgba(var(--wave),.12),0 0 0 1px rgba(var(--wave),.35)}
+canvas{position:absolute;top:-66px;left:2%;width:96%;height:90px;pointer-events:none}
+.tab{font-weight:600;color:var(--sub);padding:8px 14px}.tab[aria-pressed=true]{color:var(--fg);background:var(--soft)}
+textarea{font:18px/1.5 Arial,sans-serif;width:100%;height:109px;resize:none;outline:none;padding:18px 11px;background:none;color:inherit;border:0}textarea::placeholder{color:var(--sub)}
+.controls{flex-wrap:wrap;gap:6px}label{font-size:14px;border:1px solid var(--edge);border-radius:12px;padding:10px 9px;gap:4px}select{color-scheme:light}body.dark select{color-scheme:dark}
+#draft{background:var(--fg);color:var(--bg);padding:14px 21px;font-weight:bold;margin-left:auto;border-radius:14px;transition:transform .2s}#draft:hover{transform:translateY(-2px)}
+.examples{justify-content:center;margin:26px 0;color:var(--sub);flex-wrap:wrap;gap:4px}.examples button{border:1px solid var(--edge);margin:3px}.examples b{font-weight:400;font-size:14px;margin-right:8px}
+footer{color:var(--sub);font-size:13px}#result{text-align:left;line-height:1.6;overflow-wrap:anywhere}#result article{background:var(--soft);padding:20px;border-radius:16px}
+@media(max-width:650px){main{padding-top:8vh}section{padding:14px}#draft{width:100%;margin-top:8px}label{padding:8px 5px;font-size:13px}.examples b{width:100%}h1{margin-bottom:62px}textarea{font-size:16px}.controls{justify-content:center}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<header><div class="row"><svg style="width:32px;height:32px;fill:currentColor;stroke:none" viewBox="0 0 32 32"><path d="M2 29V4Q2 2 4 2H31L23 10H10V21Z"/><path fill="rgb(var(--wave))" d="M13 13H26L13 26Z"/></svg>Forma</div><button id="theme" aria-label="Toggle dark theme" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg></button></header>
+<main><h1>What will you create?</h1>
+<section><canvas aria-hidden="true"></canvas><div class="row"><button class="tab" aria-pressed="true">Topic</button><button class="tab" aria-pressed="false">Script</button></div>
+<textarea aria-label="Video brief" placeholder="Describe the video you have in mind…"></textarea>
+<div class="row controls"><label><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/></svg><select aria-label="Format"><option>9:16</option><option>16:9</option><option>1:1</option></select></label>
+<label><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg><select aria-label="Length"><option>45 sec</option><option>30 sec</option><option>60 sec</option></select></label>
+<label><svg viewBox="0 0 24 24"><path d="M3 11v2m5-7v12m5-15v18m5-13v8m4-5v2"/></svg><select aria-label="Audio"><option>Brian</option><option>Silent</option></select></label>
+<button id="draft">Preview brief <svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button></div></section>
+<div class="row examples"><b>Try an idea</b><button>Product reveal</button><button>Ocean documentary</button><button>Excel tutorial</button></div>
+<div id="result" aria-live="polite"></div></main>
+<footer><a href="/" style="color:inherit">← Forma home</a> · Studio preview <button id="pause">Pause motion</button></footer>
+<script>
+const $=s=>document.querySelector(s), field=$('textarea'), canvas=$('canvas'), ctx=canvas.getContext('2d'),theme=$('#theme'),pause=$('#pause'),out=$('#result')
+let dark=false,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,t=0,last=0,level=1
+function paint(){
+ const w=canvas.clientWidth,d=Math.min(devicePixelRatio,2)
+ if(canvas.width!==Math.round(w*d)||canvas.height!==90*d){canvas.width=Math.round(w*d);canvas.height=90*d;ctx.scale(d,d)}
+ ctx.clearRect(0,0,w,90)
+ const color=dark?'158,151,255':'76,68,245'
+ const y=(x,i)=>66-level*Math.sin(Math.PI*x)**2*(9+9*Math.cos(11*x+t+i*.07)+7*Math.sin(20*x-t*1.4+i*.1)+4*Math.cos(27*x+t*1.4-i*.14))
+ for(let i=0;i<34;i++){
+ ctx.beginPath();for(let a=0;a<=w;a+=2)ctx.lineTo(a,y(a/w,i))
+ ctx.strokeStyle='rgba('+color+','+(i%8===0?.35:.11)+')';ctx.lineWidth=.75;ctx.stroke()
+ }
+ for(let i=1;i<150;i++){
+ const x=(i*.6180339)%1,p=(i*.3781+t*.12)%1
+ ctx.fillStyle='rgba('+color+','+(.6*Math.sin(p*Math.PI)*Math.sin(x*Math.PI))+')'
+ ctx.beginPath();ctx.arc(w*x+4*Math.cos(t+i),y(x,i%34)-p*36,.45+i%5*.17,0,Math.PI*2);ctx.fill()
+ }
+}
+function loop(now){if(paused)return;const dt=Math.min(.05,(now-last)/1000);last=now;t+=dt;level+=((document.activeElement===field?1.42:1)-level)*dt*4;paint();requestAnimationFrame(loop)}
+function motion(){pause.textContent=paused?'Play motion':'Pause motion';if(!paused)requestAnimationFrame(loop);paint()}
+motion();pause.onclick=()=>{paused=!paused;motion()};window.onresize=paint
+theme.onclick=()=>{dark=document.body.classList.toggle('dark');theme.setAttribute('aria-pressed',dark);theme.innerHTML=dark?'☀':moon;paint()}
+const moon=theme.innerHTML,tabs=[...document.querySelectorAll('.tab')],briefs=['',''];let mode=0
+tabs.forEach((btn,i)=>btn.onclick=()=>{briefs[mode]=field.value;mode=i;field.value=briefs[i];tabs.forEach(b=>b.setAttribute('aria-pressed',b===btn));field.placeholder=i?'Paste your narration here…':'Describe the video you have in mind…';out.replaceChildren();field.focus()})
+document.querySelectorAll('.examples button').forEach((btn,i)=>btn.onclick=()=>{tabs[0].click();field.value=['Reveal an amber perfume bottle in soft morning light. End with a close-up of the label.','Follow a blue whale beneath the surface. Explain how it finds food using slow underwater footage.','Show beginners how to record an Excel macro to format a weekly report. Highlight each click.'][i]})
+$('#draft').onclick=()=>{if(!field.value.trim()){field.focus();out.textContent='Add a topic or script to preview your brief.';return}const card=document.createElement('article');card.textContent='Sample brief · '+[...document.querySelectorAll('select')].map(s=>s.value).join(' · ');let p=document.createElement('p');p.textContent=field.value;card.append(p,'Design preview only. No video or audio is generated.');out.replaceChildren(card)}
+</script></html>

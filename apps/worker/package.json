@@ -1,0 +1,15 @@
+{
+  "name": "@video/worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "smoke": "node --env-file-if-exists=../../.env smoke.ts",
+    "dev": "node --watch --env-file-if-exists=../../.env main.ts",
+    "start": "node --env-file-if-exists=../../.env main.ts"
+  },
+  "dependencies": {
+    "bullmq": "5",
+    "@video/runtime": "workspace:*"
+  },
+  "devDependencies": {}
+}

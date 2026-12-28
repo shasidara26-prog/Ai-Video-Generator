@@ -15,7 +15,20 @@ async function data(response: Response) {
 }
 export async function post(path: string, body: object = {}) {
   const send = () => sendPost(path, body);
-  return navigator.locks ? navigator.locks.request("forma-post", send) : send();
+  const result = await (navigator.locks
+    ? navigator.locks.request("forma-post", send)
+    : send());
+  if (["login", "register", "logout"].includes(path)) {
+    try {
+      localStorage.setItem(
+        path === "logout" ? "forma-logout" : "forma-login",
+        String(Date.now()),
+      );
+    } catch {
+      // Storage is optional. Other tabs also revalidate on focus.
+    }
+  }
+  return result;
 }
 async function sendPost(path: string, body: object) {
   const { csrfToken } = await data(
@@ -41,6 +54,17 @@ export async function session(): Promise<User | null> {
     } catch (error) {
       if (error instanceof AuthError && error.message === "SESSION_EXPIRED")
         return null;
+      if (
+        error instanceof AuthError &&
+        ["REFRESH_IN_PROGRESS", "CSRF_INVALID"].includes(error.message)
+      ) {
+        // Wait for the winning tab's cookies. Never rotate the stale token again.
+        for (const delay of [50, 150, 300, 500, 1000]) {
+          await new Promise((resolve) => setTimeout(resolve, delay));
+          const retry = await fetch(base + "/me", { cache: "no-store" });
+          if (retry.status !== 401) return data(retry);
+        }
+      }
       throw error;
     }
   }

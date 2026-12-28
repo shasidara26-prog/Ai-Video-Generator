@@ -30,7 +30,7 @@
 
 ## Next proposed work
 
-Add an authenticated workspace-scoped project API and connect the studio brief. Verify that two accounts cannot read or change each other's drafts. Reconcile the [API contract](docs/openapi.json) and [identity design](docs/DB_DESIGN.md#identity-and-workspace-controls) with the local pilot. Each user owns one workspace, redemption consumes the invitation, and each session family keeps one rotating digest. Invitation preview uses POST /api/v1/auth/invitation. Admin invitation UI, shared memberships, password reset and production deployment remain open.
+Add an authenticated workspace-scoped project API and connect the studio brief. Verify that two accounts cannot read or change each other's drafts. Reconcile the [API contract](docs/openapi.json) and [identity design](docs/DB_DESIGN.md#identity-and-workspace-controls) with the local pilot. Each user owns one workspace, redemption consumes the invitation, and each session family stores the current refresh digest plus its predecessor for race detection. Invitation preview uses POST /api/v1/auth/invitation. Admin invitation UI, shared memberships, password reset and production deployment remain open.
 
 Refer to the [PRD](docs/PRD.md), [system design](docs/SYSTEM_DESIGN.md) and [pipeline strategy](docs/PIPELINE_STRATEGY.md) for the broader sequence.
 
@@ -56,3 +56,11 @@ The person or AI preparing the push updates this file as part of the change. Ref
 - Added the local replica set helper, private invitation CLI, identity models, session and CSRF endpoints in apps/api and the themed sign-in, join, profile and sign-out flows in apps/web/app. See [setup](README.md#local-sign-in). Invitations expire after 24 hours. No email delivery is configured.
 - Passed pnpm check, pnpm test (18), pnpm test:auth (MongoDB integration) and pnpm build. Verified the sign-in form in the browser and exercised registration, profile, login, refresh and logout through the running Next.js proxy with a temporary account. Full browser account creation, production services and paid providers were not tested.
 - Next implement workspace-scoped project persistence and test access isolation before connecting the planner.
+
+### 2026-12-28 · Account isolation and authentication review · develop
+
+- Scoped the React workspace in apps/web/app/studio/page.tsx to the authenticated user ID. Sign-in and registration notify other tabs. Focus also triggers session checks. Storage failures no longer interrupt logout or theme controls.
+- In apps/api/auth.ts and identity.ts, only the first refresh rotates credentials. A duplicate of the preceding refresh within five seconds gets HTTP 409 without cookies. The web client rechecks /me. Later replay revokes the session. Registration checks invitation validity before Argon2 and again inside the transaction.
+- Login limits apply per normalized email and invitation limits per token (15 per minute). The local API also caps these routes at 300 combined requests per minute per process. Revisit shared limits before deploying multiple instances.
+- Passed pnpm check, pnpm test (18 existing tests and two new React/session tests in apps/web/studio.test.tsx), pnpm test:auth with an isolated MongoDB database, and pnpm build. UI tests used simulated accounts in jsdom. Live browser registration and sign-in were not repeated. No persistent test account was created.
+- Next add workspace-scoped project persistence and test access isolation at the API boundary.

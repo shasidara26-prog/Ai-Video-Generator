@@ -50,6 +50,8 @@ export const Session = model(
     {
       userId: { type: Schema.Types.ObjectId, required: true, index: true },
       refreshDigest: required,
+      previousDigest: String,
+      rotatedAt: Date,
       epoch: { type: Number, required: true },
       expiresAt,
     },

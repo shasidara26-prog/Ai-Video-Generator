@@ -8,7 +8,7 @@
   },
   "scripts": {
     "generate": "node apps/cli/main.ts",
-    "test": "node --test --test-isolation=none tests/*.test.ts",
+    "test": "node --test --test-isolation=none tests/*.test.ts && pnpm --filter @video/web exec tsx --test studio.test.tsx",
     "check": "tsc --noEmit && pnpm --filter @video/web check && eslint apps packages tests",
     "format": "prettier --write apps packages tests fixtures",
     "dev": "pnpm --parallel --filter @video/web --filter @video/api dev",

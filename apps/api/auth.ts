@@ -86,12 +86,33 @@ export function authRouter(secret: string, origin: string) {
       return fail(res, 403, "CSRF_INVALID");
     next();
   });
-  const limit = rateLimit({
-    windowMs: 60000,
-    limit: 15,
+  // Next forwards requests over loopback. Never trust client-supplied IP headers.
+  const limits = {
     standardHeaders: true,
     legacyHeaders: false,
-    handler: (_req, res) => fail(res, 429, "RATE_LIMITED"),
+    handler: (_req: Request, res: Response) => fail(res, 429, "RATE_LIMITED"),
+  } as const;
+  // Bound aggregate work even when a caller keeps changing addresses or tokens.
+  const capacity = rateLimit({
+    ...limits,
+    windowMs: 60000,
+    limit: 300,
+    keyGenerator: () => "pilot",
+  });
+  const limit = rateLimit({
+    ...limits,
+    keyGenerator(req) {
+      const parsed =
+        req.route.path === "/auth/login"
+          ? email.safeParse(req.body?.email)
+          : link.safeParse(req.body);
+      if (!parsed.success) return "invalid";
+      return typeof parsed.data === "string"
+        ? "email:" + digest(parsed.data)
+        : "invite:" + digest(parsed.data.token);
+    },
+    windowMs: 60000,
+    limit: 15,
   });
   const invalid = (res: Response) => fail(res, 401, "SESSION_EXPIRED");
   async function claims(req: Request, kind: "access" | "refresh") {
@@ -179,7 +200,7 @@ export function authRouter(secret: string, origin: string) {
       user && (await Workspace.findOne({ ownerId: userId, state: "active" }));
     if (user && workspace) return { user, workspaceId: workspace.id };
   }
-  router.post("/auth/invitation", limit, async (req, res) => {
+  router.post("/auth/invitation", capacity, limit, async (req, res) => {
     const input = link.safeParse(req.body);
     const invite =
       input.success &&
@@ -190,14 +211,23 @@ export function authRouter(secret: string, origin: string) {
     if (!invite) return fail(res, 410, "INVITATION_INVALID");
     res.json({ email: invite.emailNormalized, role: invite.role });
   });
-  router.post("/auth/register", limit, async (req, res) => {
+  router.post("/auth/register", capacity, limit, async (req, res) => {
     const input = registration.safeParse(req.body);
     if (!input.success) return fail(res, 400, "INVALID_INPUT");
     const { token, displayName, password } = input.data;
+    const tokenDigest = digest(token);
+    if (
+      !(await Invitation.exists({
+        tokenDigest,
+        expiresAt: { $gt: new Date() },
+      }))
+    )
+      return fail(res, 410, "INVITATION_INVALID");
+    // Recheck and consume inside the transaction after the expensive hash.
     const passwordHash = await hashPassword(password);
     const result = await mongoose.connection.transaction(async (tx) => {
       const invitation = await Invitation.findOneAndDelete(
-        { tokenDigest: digest(token), expiresAt: { $gt: new Date() } },
+        { tokenDigest, expiresAt: { $gt: new Date() } },
         { session: tx },
       );
       if (!invitation) return;
@@ -215,7 +245,7 @@ export function authRouter(secret: string, origin: string) {
     if (!result) return fail(res, 410, "INVITATION_INVALID");
     deliver(res, result.user, result.workspaceId, result.tokens);
   });
-  router.post("/auth/login", limit, async (req, res) => {
+  router.post("/auth/login", capacity, limit, async (req, res) => {
     const input = login.safeParse(req.body);
     if (!input.success) return fail(res, 400, "INVALID_INPUT");
     const user = await User.findOne({
@@ -255,10 +285,27 @@ export function authRouter(secret: string, origin: string) {
       !(
         await Session.updateOne(
           { _id: session._id, refreshDigest: token.hash },
-          { $set: { refreshDigest: digest(tokens.refresh) } },
+          {
+            $set: {
+              refreshDigest: digest(tokens.refresh),
+              previousDigest: token.hash,
+              rotatedAt: new Date(),
+            },
+          },
         )
       ).matchedCount
     ) {
+      // A second tab can submit the same cookie before the first response
+      // arrives. Never return credentials to the loser or clear its cookies.
+      if (
+        current &&
+        (await Session.exists({
+          _id: session._id,
+          previousDigest: token.hash,
+          rotatedAt: { $gte: new Date(Date.now() - 5000) },
+        }))
+      )
+        return fail(res, 409, "REFRESH_IN_PROGRESS");
       await Session.deleteOne({ _id: session._id });
       return invalid(res);
     }

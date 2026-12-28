@@ -3,10 +3,14 @@ import { Sun, Moon } from "lucide-react";
 import { useEffect } from "react";
 export function Theme() {
   useEffect(() => {
-    document.documentElement.classList.toggle(
-      "night",
-      localStorage.getItem("forma-theme") === "dark",
-    );
+    try {
+      document.documentElement.classList.toggle(
+        "night",
+        localStorage.getItem("forma-theme") === "dark",
+      );
+    } catch {
+      /* Keep the default theme when storage is blocked. */
+    }
   }, []);
   return (
     <button
@@ -15,7 +19,11 @@ export function Theme() {
       className="theme tool"
       onClick={() => {
         const dark = document.documentElement.classList.toggle("night");
-        localStorage.setItem("forma-theme", dark ? "dark" : "light");
+        try {
+          localStorage.setItem("forma-theme", dark ? "dark" : "light");
+        } catch {
+          /* Theme still applies to this page. */
+        }
       }}
     >
       <Moon size={18} />

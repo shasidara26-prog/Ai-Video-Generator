@@ -9,6 +9,7 @@ import {
   randomToken,
   User,
   Invitation,
+  Session,
 } from "./identity.ts";
 
 test("invitation, session rotation, replay, logout and account suspension", async (t) => {
@@ -80,6 +81,16 @@ test("invitation, session rotation, replay, logout and account suspension", asyn
     (await request("auth/invitation", { token: expired })).status,
     410,
   );
+  assert.equal(
+    (
+      await request("auth/register", {
+        token: expired,
+        password,
+        displayName: "Expired",
+      })
+    ).status,
+    410,
+  );
   const token = await invite(email, "admin");
   const registration = { token, password, displayName: "Local Test" };
   assert.equal((await request("auth/register", registration)).status, 200);
@@ -88,7 +99,19 @@ test("invitation, session rotation, replay, logout and account suspension", asyn
   assert.equal(profile.role, "admin");
   assert.equal(profile.passwordHash, undefined);
   const old = { ...jar };
-  assert.equal((await request("auth/refresh", {})).status, 200);
+  const race = await Promise.all([
+    request("auth/refresh", {}),
+    request("auth/refresh", {}),
+  ]);
+  assert.deepEqual(race.map((r) => r.status).sort(), [200, 409]);
+  const loser = race.find((r) => r.status === 409)!;
+  assert.deepEqual(loser.headers.getSetCookie(), []);
+  assert.equal((await loser.json()).error.code, "REFRESH_IN_PROGRESS");
+  assert.equal((await request("me")).status, 200);
+  await Session.updateOne(
+    { userId: profile.id },
+    { $set: { rotatedAt: new Date(Date.now() - 10000) } },
+  );
   const current = { ...jar };
   assert.notEqual(old.forma_refresh, current.forma_refresh);
   jar = old;
@@ -106,6 +129,24 @@ test("invitation, session rotation, replay, logout and account suspension", asyn
   jar = beforeLogout;
   assert.equal((await request("me")).status, 401);
   assert.equal((await request("auth/refresh", {})).status, 401);
+  // Same proxy address, distinct normalized accounts. Invalid bodies avoid hashing.
+  for (let i = 0; i < 15; i++) {
+    assert.equal(
+      (await request("auth/login", { email: "other@example.com" })).status,
+      400,
+    );
+  }
+  assert.equal(
+    (
+      await request(
+        "auth/login",
+        { email: " OTHER@example.com " },
+        { "x-forwarded-for": "192.0.2.1" },
+      )
+    ).status,
+    429,
+  );
+  assert.equal((await request("auth/login", credentials)).status, 200);
   await User.updateOne({}, { $set: { status: "disabled" } });
   assert.equal((await request("auth/login", credentials)).status, 401);
 });

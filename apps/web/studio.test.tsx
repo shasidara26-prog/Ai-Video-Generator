@@ -1,0 +1,99 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import { act } from "react";
+import { session } from "./app/session";
+
+test("workspace preserves same-user drafts, clears on account switch, signs out without storage", async (t) => {
+  const dom = new JSDOM('<div id="root"></div>');
+  const { window } = dom;
+  let redirect = "";
+  Object.assign(globalThis, {
+    window,
+    document: window.document,
+    IS_REACT_ACT_ENVIRONMENT: true,
+    location: {
+      replace: (url: string) => {
+        redirect = url;
+      },
+    },
+  });
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    get() {
+      throw new Error("blocked");
+    },
+  });
+  const { createRoot } = await import("react-dom/client");
+  const { default: Studio } = await import("./app/studio/page");
+  const root = createRoot(document.querySelector("#root")!);
+  t.after(async () => {
+    await act(async () => root.unmount());
+    window.close();
+  });
+  let id = "Alice";
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    if (url.endsWith("/me"))
+      return Response.json({
+        id,
+        displayName: id,
+        email: id + "@example.com",
+        role: "creator",
+      });
+    if (url.endsWith("/csrf")) return Response.json({ csrfToken: "test" });
+    assert.ok(url.endsWith("/logout"));
+    return new Response(null, { status: 204 });
+  });
+  const click = async (text: string) =>
+    act(async () => {
+      const button = Array.from(document.querySelectorAll("button")).find(
+        (el) => el.textContent.includes(text),
+      );
+      assert.ok(button, text);
+      button.click();
+    });
+  await act(async () => root.render(<Studio />));
+  await click("Product reveal");
+  await click("Preview brief");
+  await act(async () => {
+    window.dispatchEvent(new window.Event("focus"));
+  });
+  assert.equal(
+    document.querySelector("article p")?.textContent,
+    "Product reveal",
+  );
+  await click("Alice");
+  await click("My profile");
+  assert.match(document.body.textContent, /Alice@example.com/);
+  id = "Bob";
+  await act(async () => {
+    window.dispatchEvent(
+      new window.StorageEvent("storage", { key: "forma-login" }),
+    );
+  });
+  assert.equal(document.querySelector("textarea")?.value, "");
+  assert.equal(document.querySelector("article"), null);
+  assert.equal(document.querySelector(".popover"), null);
+  assert.doesNotMatch(document.body.textContent, /Alice/);
+  await click("Bob");
+  await click("Sign out");
+  assert.equal(redirect, "/sign-in?signedout");
+});
+
+test("without locks a racing tab reads the winner's session without another rotation", async (t) => {
+  const calls: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    calls.push(url);
+    if (url.endsWith("/me"))
+      return calls.length === 1
+        ? new Response(null, { status: 401 })
+        : Response.json({ id: "winner" });
+    if (url.endsWith("/csrf")) return Response.json({ csrfToken: "test" });
+    return Response.json(
+      { error: { code: "REFRESH_IN_PROGRESS" } },
+      { status: 409 },
+    );
+  });
+  assert.equal((await session())?.id, "winner");
+  assert.equal(calls.filter((url) => url.endsWith("/refresh")).length, 1);
+});

@@ -1,6 +1,6 @@
 # AI Video Generator — project status and handoff
 
-**Start here when continuing work in another editor or AI session.** Local invite-only authentication is implemented. Next up is saving the first workspace project. The video planner still runs separately on the command line. No release has been deployed as part of this work.
+**Start here when continuing work in another editor or AI session.** The signed-in studio uses the approved Screening Room dashboard. Next up is saving the first workspace project. The video planner still runs separately on the command line. No release has been deployed as part of this work.
 
 **Branch policy** — Start from `develop`, the GitHub default. Integrate and test changes there. Merge a reviewed release from `develop` into `main` when ready to deploy. The initial scaffold on both branches is `5fa0570`. Check `git status -sb` and `git log -5 --oneline` for the current checkout and any later work.
 
@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | Homepage | Next.js and Tailwind serve a white homepage with a looping muted reel, expanded player and sample gallery. Forma is a placeholder name. | [Homepage](apps/web/app/page.tsx) |
 | Identity | Local invitations, registration with an owner workspace, Argon2id passwords, login, rotating JWT cookies, logout and protected profile lookup. | [Routes](apps/api/auth.ts) · [Models](apps/api/identity.ts) · [Setup](README.md#local-sign-in) |
-| Studio | Signed-in users can open the profile menu, sign out and preview a brief locally. No project data is saved yet. Light and dark themes cover home, access, studio and diagnostics. | [Studio](apps/web/app/studio/page.tsx) · [Forms](apps/web/app/auth-form.tsx) |
+| Studio | Screening Room supports previewing a brief, animated artwork, sample playback, navigation, profile and sign-out. No project data is saved yet. Light and dark themes cover home, access, studio and diagnostics. | [Studio](apps/web/app/studio/page.tsx) · [Forms](apps/web/app/auth-form.tsx) |
 | API and diagnostics | Express exposes `GET /api/v1/health`. The Next.js proxy serves the same path. `/status` shows the API and MongoDB state using TanStack Query and Redux Toolkit. Disabled MongoDB is expected in lightweight mode. | [API](apps/api/app.ts) · [Status](apps/web/app/status/page.tsx) |
 | Local services | Optional Mongoose connection, single-node MongoDB replica set and Redis configuration. The BullMQ worker only answers diagnostic pings. | [Compose](compose.yaml) · [Worker](apps/worker/main.ts) · [Configuration](packages/runtime/index.ts) |
 | Planning | CLI accepts fixtures or a topic or brief for Gemini. Zod checks script, storyboard, evidence references and timing cues. Review produces an approval fingerprint. | [CLI](apps/cli/main.ts) · [Planner](packages/planner/index.ts) |
@@ -64,3 +64,10 @@ The person or AI preparing the push updates this file as part of the change. Ref
 - Login limits apply per normalized email and invitation limits per token (15 per minute). The local API also caps these routes at 300 combined requests per minute per process. Revisit shared limits before deploying multiple instances.
 - Passed pnpm check, pnpm test (18 existing tests and two new React/session tests in apps/web/studio.test.tsx), pnpm test:auth with an isolated MongoDB database, and pnpm build. UI tests used simulated accounts in jsdom. Live browser registration and sign-in were not repeated. No persistent test account was created.
 - Next add workspace-scoped project persistence and test access isolation at the API boundary.
+
+### 2026-12-28 · Screening Room dashboard · develop
+
+- F17–F19 implemented the selected Stitch frame 21 B in apps/web/app/studio with the existing user-keyed session boundary, responsive sidebar, theme switch, brief controls, sample gallery and pausable alpine animation. The alpine artwork was regenerated for the dashboard. Recent work uses the three existing local sample videos.
+- Use [dashboard preview](http://127.0.0.1:3000/studio-preview) during development to inspect the shared UI with a fictional profile. The preview has no access to account data. [Studio](http://127.0.0.1:3000/studio) still checks authentication.
+- Generate draft only previews text and options locally. Calendar, Automations and Team are placeholders. Next connect workspace-scoped saved projects and replace the sample list with user data. Account editing and invitation controls remain pending.
+- Passed pnpm check, pnpm test (20 tests) and pnpm build. Verified light/dark appearance, autoplay, pause, resume and expanded preview on the local desktop preview. Mobile devices and live provider calls were not tested.

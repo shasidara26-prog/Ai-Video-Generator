@@ -53,8 +53,9 @@ test("workspace preserves same-user drafts, clears on account switch, signs out 
       button.click();
     });
   await act(async () => root.render(<Studio />));
+  await click("Templates");
   await click("Product reveal");
-  await click("Preview brief");
+  await click("Generate draft");
   await act(async () => {
     window.dispatchEvent(new window.Event("focus"));
   });

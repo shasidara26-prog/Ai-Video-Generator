@@ -1,0 +1,282 @@
+import {
+  Router,
+  type Request,
+  type Response,
+  type ErrorRequestHandler,
+} from "express";
+import { rateLimit } from "express-rate-limit";
+import { parse } from "cookie";
+import { SignJWT, jwtVerify } from "jose";
+import mongoose from "mongoose";
+import { z } from "zod";
+import {
+  digest,
+  email,
+  hashPassword,
+  verifyPassword,
+  randomToken,
+  User,
+  Workspace,
+  Invitation,
+  Session,
+} from "./identity.ts";
+
+const accessMs = 10 * 60 * 1000,
+  refreshMs = 7 * 86400000;
+const login = z.strictObject({ email, password: z.string().min(1).max(256) });
+const link = z.strictObject({ token: z.string().regex(/^[\w-]{43}$/) });
+const registration = link.extend({
+  displayName: z.string().trim().min(1).max(80),
+  password: z.string().min(12).max(256),
+});
+type Account = InstanceType<typeof User>;
+function profile(user: Account) {
+  const { displayName, role, status, zone, emailReminders } = user;
+  return {
+    id: user.id,
+    email: user.emailNormalized,
+    displayName,
+    role,
+    status,
+    zone,
+    emailReminders,
+  };
+}
+function fail(res: Response, status: number, code: string) {
+  res.status(status).json({ error: { code } });
+}
+export function authRouter(secret: string, origin: string) {
+  if (secret.length < 32)
+    throw Error("AUTH_SECRET must contain at least 32 characters");
+  const secure = origin.startsWith("https://");
+  if (
+    new URL(origin).origin !== origin ||
+    (!secure && !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin))
+  )
+    throw Error("Invalid WEB_ORIGIN");
+  const key = new TextEncoder().encode(secret);
+  const cookie = {
+    path: "/",
+    secure,
+    httpOnly: true,
+    sameSite: "lax" as const,
+  };
+  const name = (kind: string) => (secure ? "__Host-" : "") + "forma_" + kind;
+  const get = (req: Request, kind: string) =>
+    parse(req.headers.cookie ?? "")[name(kind)];
+  const router = Router();
+  router.use((_req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+  });
+  router.get("/auth/csrf", (req, res) => {
+    const value = get(req, "csrf");
+    const csrfToken =
+      value && /^[\w-]{43}$/.test(value) ? value : randomToken();
+    res.cookie(name("csrf"), csrfToken, cookie).json({ csrfToken });
+  });
+  router.use((req, res, next) => {
+    if (req.method !== "POST") return next();
+    const token = get(req, "csrf");
+    if (
+      req.get("origin") !== origin ||
+      !token ||
+      req.get("x-csrf-token") !== token
+    )
+      return fail(res, 403, "CSRF_INVALID");
+    next();
+  });
+  const limit = rateLimit({
+    windowMs: 60000,
+    limit: 15,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (_req, res) => fail(res, 429, "RATE_LIMITED"),
+  });
+  const invalid = (res: Response) => fail(res, 401, "SESSION_EXPIRED");
+  async function claims(req: Request, kind: "access" | "refresh") {
+    const token = get(req, kind);
+    if (!token) return;
+    try {
+      const { payload } = await jwtVerify(token, key, {
+        algorithms: ["HS256"],
+        issuer: "forma",
+        audience: kind,
+        requiredClaims: ["exp", "sub", "jti"],
+      });
+      if (
+        typeof payload.sub === "string" &&
+        mongoose.isObjectIdOrHexString(payload.sub)
+      )
+        return { id: payload.sub, hash: digest(token) };
+    } catch {
+      return;
+    }
+  }
+  async function issue(id: string, expiration: Date) {
+    const sign = (kind: string, expires: Date) =>
+      new SignJWT({})
+        .setProtectedHeader({ alg: "HS256" })
+        .setIssuer("forma")
+        .setAudience(kind)
+        .setSubject(id)
+        .setJti(randomToken())
+        .setIssuedAt()
+        .setExpirationTime(Math.floor(expires.getTime() / 1000))
+        .sign(key);
+    const expiresAt = new Date(
+      Math.min(Date.now() + accessMs, expiration.getTime()),
+    );
+    return {
+      access: await sign("access", expiresAt),
+      refresh: await sign("refresh", expiration),
+      expiresAt,
+      expiration,
+    };
+  }
+  async function start(user: Account, transaction?: mongoose.ClientSession) {
+    const record = new Session({
+      userId: user._id,
+      epoch: user.sessionEpoch,
+      expiresAt: new Date(Date.now() + refreshMs),
+    });
+    const tokens = await issue(record.id, record.expiresAt);
+    record.refreshDigest = digest(tokens.refresh);
+    await record.save({ session: transaction });
+    return tokens;
+  }
+  function deliver(
+    res: Response,
+    user: Account,
+    workspaceId: string,
+    tokens: Awaited<ReturnType<typeof issue>>,
+  ) {
+    const csrfToken = randomToken();
+    res
+      .cookie(name("access"), tokens.access, {
+        ...cookie,
+        expires: tokens.expiresAt,
+      })
+      .cookie(name("refresh"), tokens.refresh, {
+        ...cookie,
+        expires: tokens.expiration,
+      })
+      .cookie(name("csrf"), csrfToken, cookie)
+      .json({
+        user: profile(user),
+        workspaceId,
+        expiresAt: tokens.expiresAt,
+        csrfToken,
+      });
+  }
+  async function account(userId: mongoose.Types.ObjectId, epoch: number) {
+    const user = await User.findOne({
+      _id: userId,
+      status: "active",
+      sessionEpoch: epoch,
+    });
+    const workspace =
+      user && (await Workspace.findOne({ ownerId: userId, state: "active" }));
+    if (user && workspace) return { user, workspaceId: workspace.id };
+  }
+  router.post("/auth/invitation", limit, async (req, res) => {
+    const input = link.safeParse(req.body);
+    const invite =
+      input.success &&
+      (await Invitation.findOne({
+        tokenDigest: digest(input.data.token),
+        expiresAt: { $gt: new Date() },
+      }));
+    if (!invite) return fail(res, 410, "INVITATION_INVALID");
+    res.json({ email: invite.emailNormalized, role: invite.role });
+  });
+  router.post("/auth/register", limit, async (req, res) => {
+    const input = registration.safeParse(req.body);
+    if (!input.success) return fail(res, 400, "INVALID_INPUT");
+    const { token, displayName, password } = input.data;
+    const passwordHash = await hashPassword(password);
+    const result = await mongoose.connection.transaction(async (tx) => {
+      const invitation = await Invitation.findOneAndDelete(
+        { tokenDigest: digest(token), expiresAt: { $gt: new Date() } },
+        { session: tx },
+      );
+      if (!invitation) return;
+      const user = await new User({
+        emailNormalized: invitation.emailNormalized,
+        displayName,
+        passwordHash,
+        role: invitation.role,
+      }).save({ session: tx });
+      const workspace = await new Workspace({ ownerId: user._id }).save({
+        session: tx,
+      });
+      return { user, workspaceId: workspace.id, tokens: await start(user, tx) };
+    });
+    if (!result) return fail(res, 410, "INVITATION_INVALID");
+    deliver(res, result.user, result.workspaceId, result.tokens);
+  });
+  router.post("/auth/login", limit, async (req, res) => {
+    const input = login.safeParse(req.body);
+    if (!input.success) return fail(res, 400, "INVALID_INPUT");
+    const user = await User.findOne({
+      emailNormalized: input.data.email,
+    }).select("+passwordHash");
+    const valid = await verifyPassword(input.data.password, user?.passwordHash);
+    const workspace =
+      user && (await Workspace.findOne({ ownerId: user._id, state: "active" }));
+    if (!valid || !user || user.status !== "active" || !workspace)
+      return fail(res, 401, "INVALID_CREDENTIALS");
+    deliver(res, user, workspace.id, await start(user));
+  });
+  router.get("/me", async (req, res) => {
+    const token = await claims(req, "access");
+    const session =
+      token &&
+      (await Session.findOne({
+        _id: token.id,
+        expiresAt: { $gt: new Date() },
+      }));
+    const current = session && (await account(session.userId, session.epoch));
+    if (!current) return invalid(res);
+    res.json(profile(current.user));
+  });
+  router.post("/auth/refresh", async (req, res) => {
+    const token = await claims(req, "refresh");
+    if (!token) return invalid(res);
+    const session = await Session.findOne({
+      _id: token.id,
+      expiresAt: { $gt: new Date() },
+    });
+    if (!session) return invalid(res);
+    const current = await account(session.userId, session.epoch);
+    const tokens = await issue(session.id, session.expiresAt);
+    if (
+      !current ||
+      !(
+        await Session.updateOne(
+          { _id: session._id, refreshDigest: token.hash },
+          { $set: { refreshDigest: digest(tokens.refresh) } },
+        )
+      ).matchedCount
+    ) {
+      await Session.deleteOne({ _id: session._id });
+      return invalid(res);
+    }
+    deliver(res, current.user, current.workspaceId, tokens);
+  });
+  router.post("/auth/logout", async (req, res) => {
+    const token =
+      (await claims(req, "refresh")) ?? (await claims(req, "access"));
+    if (token) await Session.deleteOne({ _id: token.id });
+    for (const kind of ["access", "refresh", "csrf"])
+      res.clearCookie(name(kind), cookie);
+    res.sendStatus(204);
+  });
+  const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
+    void _next;
+    if (error.code === 11000) return fail(res, 409, "ACCOUNT_EXISTS");
+    fail(res, 503, "AUTH_UNAVAILABLE");
+  };
+  router.use(errorHandler);
+  return router;
+}

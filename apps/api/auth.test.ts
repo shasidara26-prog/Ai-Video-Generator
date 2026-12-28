@@ -1,0 +1,111 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import mongoose from "mongoose";
+import { createApp } from "./app.ts";
+import {
+  invite,
+  prepareIdentity,
+  randomToken,
+  User,
+  Invitation,
+} from "./identity.ts";
+
+test("invitation, session rotation, replay, logout and account suspension", async (t) => {
+  const uri = process.env.MONGODB_URI;
+  assert.ok(
+    uri && /^mongodb:\/\/(127\.0\.0\.1|localhost):\d+\//.test(uri),
+    "Set a local replica set URI",
+  );
+  const dbName = "auth_test_" + randomToken();
+  await mongoose.connect(uri, { dbName, serverSelectionTimeoutMS: 4000 });
+  const origin = "http://127.0.0.1:3000";
+  const server = createApp(() => "connected", {
+    origin,
+    secret: randomToken(),
+  }).listen(0, "127.0.0.1");
+  t.after(async () => {
+    server.close();
+    try {
+      if (mongoose.connection.name === dbName)
+        await mongoose.connection.dropDatabase();
+    } finally {
+      await mongoose.disconnect();
+    }
+  });
+  await once(server, "listening");
+  await prepareIdentity();
+  const addr = server.address();
+  assert.ok(addr && typeof addr !== "string");
+  const base = "http://127.0.0.1:" + addr.port + "/api/v1/";
+  let jar: Record<string, string> = {};
+  async function request(
+    path: string,
+    body?: object,
+    headers: Record<string, string> = {},
+  ) {
+    const response = await fetch(base + path, {
+      method: body ? "POST" : "GET",
+      headers: {
+        origin,
+        cookie: Object.values(jar).join("; "),
+        "content-type": "application/json",
+        "x-csrf-token": jar.forma_csrf?.split("=")[1] || "",
+        ...headers,
+      },
+      body: JSON.stringify(body),
+    });
+    for (const cookie of response.headers.getSetCookie()) {
+      assert.match(cookie, /HttpOnly/);
+      jar[cookie.split("=")[0]] = cookie.split(";")[0];
+    }
+    return response;
+  }
+  const email = "test@example.com",
+    password = randomToken();
+  const credentials = { email, password };
+  assert.equal((await request("auth/login", credentials)).status, 403);
+  await request("auth/csrf");
+  assert.equal(
+    (
+      await request("auth/login", credentials, {
+        origin: "https://other.example",
+      })
+    ).status,
+    403,
+  );
+  const expired = await invite(email, "creator");
+  await Invitation.updateOne({}, { $set: { expiresAt: new Date(0) } });
+  assert.equal(
+    (await request("auth/invitation", { token: expired })).status,
+    410,
+  );
+  const token = await invite(email, "admin");
+  const registration = { token, password, displayName: "Local Test" };
+  assert.equal((await request("auth/register", registration)).status, 200);
+  assert.equal((await request("auth/register", registration)).status, 410);
+  const profile = await (await request("me")).json();
+  assert.equal(profile.role, "admin");
+  assert.equal(profile.passwordHash, undefined);
+  const old = { ...jar };
+  assert.equal((await request("auth/refresh", {})).status, 200);
+  const current = { ...jar };
+  assert.notEqual(old.forma_refresh, current.forma_refresh);
+  jar = old;
+  assert.equal((await request("auth/refresh", {})).status, 401);
+  jar = current;
+  assert.equal((await request("me")).status, 401);
+  assert.equal(
+    (await request("auth/login", { email, password: "incorrect" })).status,
+    401,
+  );
+  assert.equal((await request("auth/login", credentials)).status, 200);
+  const beforeLogout = { ...jar };
+  assert.equal((await request("auth/logout", {})).status, 204);
+  assert.equal(jar.forma_access, "forma_access=");
+  jar = beforeLogout;
+  assert.equal((await request("me")).status, 401);
+  assert.equal((await request("auth/refresh", {})).status, 401);
+  await User.updateOne({}, { $set: { status: "disabled" } });
+  assert.equal((await request("auth/login", credentials)).status, 401);
+});

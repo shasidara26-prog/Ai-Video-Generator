@@ -9,7 +9,11 @@
   "dependencies": {
     "express": "5",
     "mongoose": "9",
-    "@video/runtime": "workspace:*"
+    "@video/runtime": "workspace:*",
+    "jose": "6",
+    "cookie": "1",
+    "zod": "4",
+    "express-rate-limit": "8"
   },
   "devDependencies": {
     "@types/express": "5"

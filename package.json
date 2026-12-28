@@ -16,7 +16,10 @@
     "build": "pnpm --filter @video/web build",
     "infra:up": "docker compose up -d --wait",
     "infra:down": "docker compose down",
-    "smoke:queue": "pnpm --filter @video/worker smoke"
+    "smoke:queue": "pnpm --filter @video/worker smoke",
+    "mongo:local": "bash scripts/mongo-local.sh",
+    "invite": "node --env-file-if-exists=.env apps/api/invite.ts",
+    "test:auth": "node --env-file-if-exists=.env --test apps/api/auth.test.ts"
   },
   "devDependencies": {
     "@video/planner": "workspace:*",

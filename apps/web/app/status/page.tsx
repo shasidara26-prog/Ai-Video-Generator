@@ -1,4 +1,5 @@
 "use client";
+import { Theme } from "../ui";
 import { readHealth } from "./health";
 import { useQuery } from "@tanstack/react-query";
 import { useSelector, useDispatch } from "react-redux";
@@ -22,7 +23,7 @@ export default function Home() {
     <main className="mx-auto max-w-5xl px-7 py-12 text-zinc-950">
       <header className="flex items-center justify-between border-b border-zinc-200 pb-6">
         <span className="text-xl font-bold tracking-tight">Video Studio</span>
-        <span className="text-sm text-zinc-600">Local development</span>
+        <Theme />
       </header>
       <section className="mt-28 max-w-xl">
         <h1 className="text-5xl font-semibold tracking-tighter">

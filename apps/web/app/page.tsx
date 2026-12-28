@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import "./home.css";
+import { Theme } from "./ui";
+import { session } from "./session";
 
 const films = [
   { id: "open-water", title: "Open water", type: "Studio reel" },
@@ -66,6 +68,17 @@ function Sources({ id }: { id: string }) {
   );
 }
 export default function Home() {
+  const [signed, setSigned] = useState(false);
+  useEffect(() => {
+    const sync = () => {
+      void session()
+        .then((u) => setSigned(!!u))
+        .catch(() => setSigned(false));
+    };
+    sync();
+    window.addEventListener("pageshow", sync);
+    return () => window.removeEventListener("pageshow", sync);
+  }, []);
   const hero = useRef<HTMLVideoElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const resume = useRef(false);
@@ -100,9 +113,13 @@ export default function Home() {
           <a href="#examples">Examples</a>
           <a href="#workflow">Workflow</a>
         </nav>
-        <a href="/studio.html" className="pill ink">
-          Open studio
-        </a>
+        <div className="inline-tools">
+          <Theme />
+          {!signed && <a href="/sign-in">Sign in</a>}
+          <a href={signed ? "/studio" : "/sign-in"} className="pill ink">
+            Open studio
+          </a>
+        </div>
       </header>
       <main>
         <section className="intro">
@@ -114,7 +131,7 @@ export default function Home() {
             </p>
           </div>
           <div className="actions">
-            <a className="pill ink" href="/studio.html">
+            <a className="pill ink" href={signed ? "/studio" : "/sign-in"}>
               Start creating
             </a>
             <button className="pill" onClick={() => watch(0)}>
@@ -169,7 +186,7 @@ export default function Home() {
         <section id="examples">
           <div className="sectionTitle">
             <h2>Selected work</h2>
-            <a href="/studio.html">Open studio ↗</a>
+            <a href={signed ? "/studio" : "/sign-in"}>Open studio ↗</a>
           </div>
           <div className="columns">
             {films.map((film, i) => (

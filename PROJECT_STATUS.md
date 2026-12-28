@@ -1,6 +1,6 @@
 # AI Video Generator — project status and handoff
 
-**Start here when continuing work in another editor or AI session.** The current milestone is a working local scaffold with a public homepage and a separate command-line video planner. The next proposed milestone is invite-only authentication. No release has been deployed as part of this work.
+**Start here when continuing work in another editor or AI session.** Local invite-only authentication is implemented. Next up is saving the first workspace project. The video planner still runs separately on the command line. No release has been deployed as part of this work.
 
 **Branch policy** — Start from `develop`, the GitHub default. Integrate and test changes there. Merge a reviewed release from `develop` into `main` when ready to deploy. The initial scaffold on both branches is `5fa0570`. Check `git status -sb` and `git log -5 --oneline` for the current checkout and any later work.
 
@@ -9,33 +9,30 @@
 | Area | Current behavior | Code to start with |
 | --- | --- | --- |
 | Homepage | Next.js and Tailwind serve a white homepage with a looping muted reel, expanded player and sample gallery. Forma is a placeholder name. | [Homepage](apps/web/app/page.tsx) |
-| Studio preview | Both creation buttons open a static prototype. It previews a brief locally. It cannot save projects or generate a video. | [Prototype](apps/web/public/studio.html) |
+| Identity | Local invitations, registration with an owner workspace, Argon2id passwords, login, rotating JWT cookies, logout and protected profile lookup. | [Routes](apps/api/auth.ts) · [Models](apps/api/identity.ts) · [Setup](README.md#local-sign-in) |
+| Studio | Signed-in users can open the profile menu, sign out and preview a brief locally. No project data is saved yet. Light and dark themes cover home, access, studio and diagnostics. | [Studio](apps/web/app/studio/page.tsx) · [Forms](apps/web/app/auth-form.tsx) |
 | API and diagnostics | Express exposes `GET /api/v1/health`. The Next.js proxy serves the same path. `/status` shows the API and MongoDB state using TanStack Query and Redux Toolkit. Disabled MongoDB is expected in lightweight mode. | [API](apps/api/app.ts) · [Status](apps/web/app/status/page.tsx) |
 | Local services | Optional Mongoose connection, single-node MongoDB replica set and Redis configuration. The BullMQ worker only answers diagnostic pings. | [Compose](compose.yaml) · [Worker](apps/worker/main.ts) · [Configuration](packages/runtime/index.ts) |
 | Planning | CLI accepts fixtures or a topic or brief for Gemini. Zod checks script, storyboard, evidence references and timing cues. Review produces an approval fingerprint. | [CLI](apps/cli/main.ts) · [Planner](packages/planner/index.ts) |
 | Narration | Approved CLI drafts can request ElevenLabs MP3s, character timings and cue frames. Files and validated cache entries stay under ignored `outputs/`. | [Narration instructions](README.md#live-generation) |
 | Rendering | Solar and Excel use separate sample renderers. The sample MP4s demonstrate the visual target. | [Solar](samples/solar/reel.py) · [Excel](samples/vba-test/render.py) |
 
-**Still planned** — User accounts, saved projects and revisions, the web editor, API generation jobs, Socket.IO progress, a shared Remotion preview and export renderer, media checks, private R2 storage, Instagram connection, publishing, calendar and recurring jobs. The API and database documents describe the target. Check the implementation table before assuming an endpoint exists.
+**Still planned** — Invitation administration, account recovery, saved projects and revisions, the web editor, API generation jobs, Socket.IO progress, a shared Remotion preview and export renderer, media checks, private R2 storage, Instagram connection, publishing, calendar and recurring jobs. The API and database documents describe the target. Check the implementation table before assuming an endpoint exists.
 
 **Pilot scope** — Internal team, English educational videos, portrait 9:16, 30/45/60 seconds. Keep other video types possible. Domain purchase, final branding, pricing and subscriptions are deferred.
 
 ## Resume locally
 
 1. Use Node 24.12+ and pnpm 11. Run `pnpm install --frozen-lockfile` from the repository root. See [setup](README.md#local-application-scaffold) for environment details.
-2. Run `pnpm dev` for [the homepage](http://127.0.0.1:3000/) and [diagnostics](http://127.0.0.1:3000/status). Leave `MONGODB_URI` unset for this mode.
+2. Run `pnpm dev` for [the homepage](http://127.0.0.1:3000/) and [diagnostics](http://127.0.0.1:3000/status). For anonymous-only development leave `MONGODB_URI` unset. For authentication use [local sign-in](README.md#local-sign-in) and run `pnpm test:auth`.
 3. For database and queue work, follow [local services](README.md#local-services). Use `pnpm infra:up`, `pnpm dev:all` and `pnpm smoke:queue` in place of the lightweight run.
 4. Run `pnpm check`, `pnpm test` and `pnpm build` for code changes. Use `pnpm generate --fixture solar` for offline planning. Live provider calls can spend credits. Keep secrets in the local untracked `.env`.
 
 ## Next proposed work
 
-Start with the [identity API](docs/API_DESIGN.md#identity), [identity collections](docs/DB_DESIGN.md#identity-and-workspace-controls) and [OpenAPI schemas](docs/openapi.json). Implement invitation redemption and session handling before connecting private projects to the browser.
+Add an authenticated workspace-scoped project API and connect the studio brief. Verify that two accounts cannot read or change each other's drafts. Reconcile the [API contract](docs/openapi.json) and [identity design](docs/DB_DESIGN.md#identity-and-workspace-controls) with the local pilot. Each user owns one workspace, redemption consumes the invitation, and each session family keeps one rotating digest. Invitation preview uses POST /api/v1/auth/invitation. Admin invitation UI, shared memberships, password reset and production deployment remain open.
 
-- Add Mongoose models and indexes for identities, workspace membership, invitations and sessions. Provide a repeatable local setup for the first invited user.
-- Implement CSRF protection, invitation-bound registration, login, refresh rotation, logout and `GET /me` under `/api/v1`. Connect the sign-in and invitation screens.
-- Verify that an invited user can sign in, refresh and sign out. Reject expired or reused invitations, invalid CSRF tokens and revoked sessions. Retain the anonymous homepage and existing CLI tests.
-
-Then build project persistence and the first saved brief, followed by planning, review, narration and rendering. Refer to the [PRD](docs/PRD.md), [system design](docs/SYSTEM_DESIGN.md) and [pipeline strategy](docs/PIPELINE_STRATEGY.md) for the broader sequence.
+Refer to the [PRD](docs/PRD.md), [system design](docs/SYSTEM_DESIGN.md) and [pipeline strategy](docs/PIPELINE_STRATEGY.md) for the broader sequence.
 
 ## Update before every push
 
@@ -53,3 +50,9 @@ The person or AI preparing the push updates this file as part of the change. Ref
 
 - Added this status file and linked it from the README and root agent instructions. Checked local documentation links and staged whitespace. Documentation only, so application tests and paid integrations were skipped.
 - Next proposed step is the invitation and session milestone above. No active implementation blocker is known.
+
+### 2026-12-28 · Local invite-only authentication · develop
+
+- Added the local replica set helper, private invitation CLI, identity models, session and CSRF endpoints in apps/api and the themed sign-in, join, profile and sign-out flows in apps/web/app. See [setup](README.md#local-sign-in). Invitations expire after 24 hours. No email delivery is configured.
+- Passed pnpm check, pnpm test (18), pnpm test:auth (MongoDB integration) and pnpm build. Verified the sign-in form in the browser and exercised registration, profile, login, refresh and logout through the running Next.js proxy with a temporary account. Full browser account creation, production services and paid providers were not tested.
+- Next implement workspace-scoped project persistence and test access isolation before connecting the planner.

@@ -10,6 +10,11 @@ const port =
 if (!/^\d{1,5}$/.test(port)) throw Error("Invalid API_PORT");
 export default {
   devIndicators: false,
+  async redirects() {
+    return [
+      { source: "/studio.html", destination: "/studio", permanent: false },
+    ];
+  },
   async rewrites() {
     return [
       {

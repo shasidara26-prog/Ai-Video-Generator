@@ -1,7 +1,9 @@
 import express from "express";
 
+import { authRouter } from "./auth.ts";
 export function createApp(
   database: () => "disabled" | "connected" | "unavailable",
+  auth?: { secret: string; origin: string },
 ) {
   const app = express();
   app.disable("x-powered-by");
@@ -12,6 +14,16 @@ export function createApp(
       .status(mongo === "unavailable" ? 503 : 200)
       .json({ status: mongo === "unavailable" ? "degraded" : "ok", mongo });
   });
+  if (auth)
+    app.use(
+      "/api/v1",
+      express.json({ limit: "8kb" }),
+      authRouter(auth.secret, auth.origin),
+    );
+  else
+    app.use(["/api/v1/auth", "/api/v1/me"], (_req, res) => {
+      res.status(503).json({ error: { code: "AUTH_UNAVAILABLE" } });
+    });
   app.use((_req, res) => {
     res
       .status(404)

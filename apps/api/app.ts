@@ -1,9 +1,9 @@
 import express from "express";
 
-import { authRouter } from "./auth.ts";
+import { authRouter, type ResetDelivery } from "./auth.ts";
 export function createApp(
   database: () => "disabled" | "connected" | "unavailable",
-  auth?: { secret: string; origin: string },
+  auth?: { secret: string; origin: string; deliverReset?: ResetDelivery },
 ) {
   const app = express();
   app.disable("x-powered-by");
@@ -18,7 +18,7 @@ export function createApp(
     app.use(
       "/api/v1",
       express.json({ limit: "8kb" }),
-      authRouter(auth.secret, auth.origin),
+      authRouter(auth.secret, auth.origin, auth.deliverReset),
     );
   else
     app.use(["/api/v1/auth", "/api/v1/me"], (_req, res) => {

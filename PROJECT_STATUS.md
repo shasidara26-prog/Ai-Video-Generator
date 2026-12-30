@@ -1,6 +1,6 @@
 # AI Video Generator — project status and handoff
 
-**Start here when continuing work in another editor or AI session.** The signed-in studio uses the approved Screening Room dashboard. My Profile and Change password are implemented locally. Next up is F22 Forgot and reset password. The video planner still runs separately on the command line. No release has been deployed as part of this work.
+**Start here when continuing work in another editor or AI session.** The signed-in studio uses the approved Screening Room dashboard. F20 My Profile, F21 Change password and F22 Forgot and reset password are implemented on develop. The video planner still runs separately on the command line. No release has been deployed as part of this work.
 
 **Feature workflow** — Verify each feature, update this handoff and commit separately after user approval. Push approved work to develop.
 
@@ -11,7 +11,7 @@
 | Area | Current behavior | Code to start with |
 | --- | --- | --- |
 | Homepage | Next.js and Tailwind serve a white homepage with a looping muted reel, expanded player and sample gallery. Forma is a placeholder name. | [Homepage](apps/web/app/page.tsx) |
-| Identity | Local invitations, registration with an owner workspace, Argon2id passwords, login, rotating JWT cookies, logout and authenticated profile lookup and updates. | [Routes](apps/api/auth.ts) · [Models](apps/api/identity.ts) · [Setup](README.md#local-sign-in) |
+| Identity | Local invitations, registration with an owner workspace, Argon2id passwords, login, rotating JWT cookies, logout and authenticated profile updates, password changes and local reset links. | [Routes](apps/api/auth.ts) · [Models](apps/api/identity.ts) · [Setup](README.md#local-sign-in) |
 | Studio | Screening Room supports previewing a brief, animated artwork, sample playback, navigation, profile and sign-out. No project data is saved yet. Light and dark themes cover home, access, studio and diagnostics. | [Studio](apps/web/app/studio/page.tsx) · [Forms](apps/web/app/auth-form.tsx) |
 | API and diagnostics | Express exposes `GET /api/v1/health`. The Next.js proxy serves the same path. `/status` shows the API and MongoDB state using TanStack Query and Redux Toolkit. Disabled MongoDB is expected in lightweight mode. | [API](apps/api/app.ts) · [Status](apps/web/app/status/page.tsx) |
 | Local services | Optional Mongoose connection, single-node MongoDB replica set and Redis configuration. The BullMQ worker only answers diagnostic pings. | [Compose](compose.yaml) · [Worker](apps/worker/main.ts) · [Configuration](packages/runtime/index.ts) |
@@ -19,7 +19,7 @@
 | Narration | Approved CLI drafts can request ElevenLabs MP3s, character timings and cue frames. Files and validated cache entries stay under ignored `outputs/`. | [Narration instructions](README.md#live-generation) |
 | Rendering | Solar and Excel use separate sample renderers. The sample MP4s demonstrate the visual target. | [Solar](samples/solar/reel.py) · [Excel](samples/vba-test/render.py) |
 
-**Still planned** — Invitation administration, account recovery, saved projects and revisions, the web editor, API generation jobs, Socket.IO progress, a shared Remotion preview and export renderer, media checks, private R2 storage, Instagram connection, publishing, calendar and recurring jobs. The API and database documents describe the target. Check the implementation table before assuming an endpoint exists.
+**Still planned** — Invitation administration, production reset email, saved projects and revisions, the web editor, API generation jobs, Socket.IO progress, a shared Remotion preview and export renderer, media checks, private R2 storage, Instagram connection, publishing, calendar and recurring jobs. The API and database documents describe the target. Check the implementation table before assuming an endpoint exists.
 
 **Pilot scope** — Internal team, English educational videos, portrait 9:16, 30/45/60 seconds. Keep other video types possible. Domain purchase, final branding, pricing and subscriptions are deferred.
 
@@ -32,9 +32,9 @@
 
 ## Next proposed work
 
-Finish Phase 1 with recovery, invitation management and role controls.
+Start F23 admin invitation management, followed by role controls. See the [local recovery instructions](README.md#local-password-recovery) for F22.
 
-For Phase 2, add an authenticated workspace-scoped project API and connect the studio brief. Verify that two accounts cannot read or change each other's drafts. Reconcile the [API contract](docs/openapi.json) and [identity design](docs/DB_DESIGN.md#identity-and-workspace-controls) with the local pilot. Each user owns one workspace, redemption consumes the invitation, and each session family stores the current refresh digest plus its predecessor for race detection. Invitation preview uses POST /api/v1/auth/invitation. Admin invitation UI, shared memberships, password reset and production deployment remain open.
+For Phase 2, add an authenticated workspace-scoped project API and connect the studio brief. Verify that two accounts cannot read or change each other's drafts. Reconcile the [API contract](docs/openapi.json) and [identity design](docs/DB_DESIGN.md#identity-and-workspace-controls) with the local pilot. Each user owns one workspace, redemption consumes the invitation, and each session family stores the current refresh digest plus its predecessor for race detection. Invitation preview uses POST /api/v1/auth/invitation. Admin invitation UI, shared memberships, production email and deployment remain open.
 
 Refer to the [PRD](docs/PRD.md), [system design](docs/SYSTEM_DESIGN.md) and [pipeline strategy](docs/PIPELINE_STRATEGY.md) for the broader sequence.
 
@@ -94,3 +94,17 @@ The person or AI preparing the push updates this file as part of the change. Ref
 - Registration and password changes reject whitespace-only new passwords without trimming valid input. Security shows minimum and maximum errors, a character counter and match feedback only for valid entries.
 - Passed pnpm check, pnpm test (19 backend/planner/contract and 2 React/session tests), pnpm test:auth on isolated MongoDB, pnpm build and git diff --check. Regression tests include a delayed account switch and password boundaries. Live browser QA was not repeated.
 - Next is F22 recovery.
+
+### 2026-12-30 · F22 Forgot and reset password · local review on develop
+
+- Verified origin/develop at F21 `aa641d9` after F20 `0dbc253`. No release or main update.
+- [Forgot password](http://127.0.0.1:3000/forgot-password) and /reset-password share the access layout and theme switch. Reset uses F21 password validation. See apps/api/auth.ts, identity.ts and main.ts for neutral responses, request limits, private local delivery, digest storage and transactional session revocation. The development mailbox is ignored by Git. Production email remains disabled.
+- Passed pnpm check, pnpm test (19 backend/planner/contract and 3 React/session tests), pnpm test:auth on isolated MongoDB, pnpm build and git diff --check. Confirmed HTTP 200 for sign-in and both recovery routes, connected MongoDB and an empty 204 for a nonexistent address through the proxy. Integration tests captured links in memory. Manual browser testing with the file mailbox is pending. No existing account was changed.
+- Next verify the local mailbox and both themes with a test account, then obtain approval for the F22 commit.
+
+### 2026-12-30 · F22 review fixes · local on develop
+
+- Ordered issuance and delivery per normalized email in the single API process. Before running multiple replicas, move this ordering into shared infrastructure. The local mailbox removes expired messages on startup and every minute. See apps/api/auth.ts and apps/api/reset-mail.ts.
+- Invalid email input now gets a validation error. POST /api/v1/auth/validate-reset checks eligibility without consuming the link. New fragments clear the form and trigger revalidation. Only a matching session triggers cookie removal and a logout notification. Reset still revokes all sessions of the recovered account.
+- Passed pnpm check, pnpm test (20 backend, planner and mailbox tests plus 3 React tests), pnpm test:auth, pnpm build and git diff --check. Isolated MongoDB covered overlapping deliveries, a different signed-in account, expiration, replay and throttling. Headless Chrome used two separate contexts with a disposable API database and mailbox. Verified invalid email and link handling, a successful mobile-width dark theme reset, loss of access in the other session, rejection of the used link and sign-in with the new password. No existing credentials changed.
+- F22 approved for develop. Production email remains pending. Next implement admin-only creator invitations, listing and revocation.

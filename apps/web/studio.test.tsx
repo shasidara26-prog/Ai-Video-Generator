@@ -230,3 +230,86 @@ test("without locks a racing tab reads the winner's session without another rota
   assert.equal((await session())?.id, "winner");
   assert.equal(calls.filter((url) => url.endsWith("/refresh")).length, 1);
 });
+
+test("recovery removes link secrets, handles expired links and redirects after reset", async (t) => {
+  let token = "x".repeat(43);
+  const dom = new JSDOM('<div id="root"></div>', {
+    url: "http://localhost/reset-password#" + token,
+  });
+  const { window } = dom;
+  let redirect = "";
+  Object.assign(globalThis, {
+    window,
+    document: window.document,
+    IS_REACT_ACT_ENVIRONMENT: true,
+    location: {
+      replace: (url: string) => {
+        redirect = url;
+      },
+    },
+  });
+  const { createRoot } = await import("react-dom/client");
+  const { default: Reset } = await import("./app/reset-password/page");
+  const root = createRoot(document.querySelector("#root")!);
+  t.after(async () => {
+    await act(async () => root.unmount());
+    window.close();
+  });
+  let attempts = 0;
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/csrf")) return Response.json({ csrfToken: "test" });
+      if (url.endsWith("/validate-reset")) {
+        const body = JSON.parse(String(init?.body));
+        return body.token === "x".repeat(43)
+          ? Response.json({ error: { code: "RESET_INVALID" } }, { status: 410 })
+          : new Response(null, { status: 204 });
+      }
+      assert.ok(url.endsWith("/reset-password"));
+      assert.deepEqual(JSON.parse(String(init?.body)), {
+        token,
+        password: "test password",
+      });
+      return ++attempts === 1
+        ? Response.json({ error: { code: "RESET_INVALID" } }, { status: 410 })
+        : new Response(null, { status: 204 });
+    },
+  );
+  await act(async () => root.render(<Reset />));
+  assert.equal(document.querySelector("#password-next"), null);
+  assert.match(document.body.textContent, /Request a new link/);
+  for (const key of [0, 1, 2]) {
+    token = String(key).repeat(43);
+    await act(async () => {
+      window.history.replaceState(null, "", "#" + token);
+      window.dispatchEvent(new window.HashChangeEvent("hashchange"));
+    });
+    assert.equal(
+      document.querySelector<HTMLInputElement>("#password-next")!.value,
+      "",
+    );
+    assert.equal(window.location.hash, "");
+    assert.equal(document.querySelector("#password-current"), null);
+    for (const field of ["next", "confirm"]) {
+      const el = document.querySelector<HTMLInputElement>(
+        "#password-" + field,
+      )!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(
+          window.HTMLInputElement.prototype,
+          "value",
+        )!.set!.call(el, "test password");
+        el.dispatchEvent(new window.Event("input", { bubbles: true }));
+      });
+    }
+    if (!key) continue;
+    await act(async () =>
+      document.querySelector<HTMLButtonElement>("button.primary")!.click(),
+    );
+    if (key === 1)
+      assert.match(document.body.textContent, /Request a new link/);
+  }
+  assert.equal(redirect, "/sign-in?passwordChanged");
+});

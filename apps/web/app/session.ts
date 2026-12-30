@@ -20,8 +20,8 @@ export async function post(path: string, body: object = {}) {
   const result = await (navigator.locks
     ? navigator.locks.request("forma-post", send)
     : send());
-  if (["login", "register", "logout"].includes(path))
-    notifyTabs(path === "logout" ? "forma-logout" : "forma-login");
+  if (["login", "register"].includes(path)) notifyTabs("forma-login");
+  if (path === "logout") notifyTabs("forma-logout");
   return result;
 }
 function notifyTabs(key: "forma-login" | "forma-logout") {
@@ -35,17 +35,22 @@ async function write(path: string, body: object, profileId?: string) {
   const { csrfToken } = await data(
     await fetch(base + "/auth/csrf", { cache: "no-store" }),
   );
-  return data(
-    await fetch(base + path, {
-      method: path === "/me" ? "PATCH" : "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-CSRF-Token": csrfToken,
-        ...(profileId ? { "X-Profile-Id": profileId } : {}),
-      },
-      body: JSON.stringify(body),
-    }),
-  );
+  const response = await fetch(base + path, {
+    method: path === "/me" ? "PATCH" : "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRF-Token": csrfToken,
+      ...(profileId ? { "X-Profile-Id": profileId } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+  const result = await data(response);
+  if (
+    path === "/auth/reset-password" &&
+    response.headers.get("X-Session-Cleared") === "true"
+  )
+    notifyTabs("forma-logout");
+  return result;
 }
 export async function session(): Promise<User | null> {
   async function read() {

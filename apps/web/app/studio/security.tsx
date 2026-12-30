@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Eye, EyeOff, Check, ShieldCheck, LoaderCircle } from "lucide-react";
-import { changePassword, type User } from "../session";
+import { post, changePassword, type User } from "../session";
 
 const fields = [
   ["current", "Current password"],
@@ -9,7 +9,11 @@ const fields = [
 ] as const;
 const blank = { current: "", next: "", confirm: "" };
 
-export function Security({ user, demo }: { user: User; demo: boolean }) {
+type PasswordProps =
+  { user: User; demo: boolean } | { token: string; onInvalid: () => void };
+export function Security(props: PasswordProps) {
+  const reset = "token" in props;
+  const demo = !reset && props.demo;
   const [values, setValues] = useState(blank);
   const [shown, setShown] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
@@ -38,7 +42,10 @@ export function Security({ user, demo }: { user: User; demo: boolean }) {
           : "",
   };
   const valid =
-    !!current && !!next && !!confirm && !Object.values(problems).some(Boolean);
+    (reset || !!current) &&
+    !!next &&
+    !!confirm &&
+    !Object.values(problems).some(Boolean);
   function clear() {
     setValues(blank);
     setShown({});
@@ -53,15 +60,20 @@ export function Security({ user, demo }: { user: User; demo: boolean }) {
       setPreview(true);
       return;
     }
+    const form = e.currentTarget;
     setBusy(true);
     setError("");
     setShown({});
     try {
-      await changePassword(user.id, current, next);
+      if (reset)
+        await post("reset-password", { token: props.token, password: next });
+      else await changePassword(props.user.id, current, next);
+      if (!form.isConnected) return;
       clear();
       location.replace("/sign-in?passwordChanged");
     } catch (err) {
       const code = err instanceof Error ? err.message : "";
+      if (reset && code === "RESET_INVALID") return props.onInvalid();
       if (code === "SESSION_EXPIRED") {
         location.replace("/sign-in?expired");
         return;
@@ -85,20 +97,23 @@ export function Security({ user, demo }: { user: User; demo: boolean }) {
   return (
     <form className="security-form" method="post" onSubmit={submit}>
       <fieldset disabled={busy}>
-        <div className="profile-intro">
-          <div className="security-icon">
-            <ShieldCheck size={25} />
+        {!reset && (
+          <div className="profile-intro">
+            <div className="security-icon">
+              <ShieldCheck size={25} />
+            </div>
+            <div>
+              <h2>Change password</h2>
+              <p>
+                {demo
+                  ? "Preview only. Use sample text. Nothing is saved."
+                  : "Updating your password signs you out on all devices, including this one."}
+              </p>
+            </div>
           </div>
-          <div>
-            <h2>Change password</h2>
-            <p>
-              {demo
-                ? "Preview only. Use sample text. Nothing is saved."
-                : "Updating your password signs you out on all devices, including this one."}
-            </p>
-          </div>
-        </div>
+        )}
         {fields.map(([key, label]) => {
+          if (reset && key === "current") return null;
           const id = "password-" + key;
           const invalid = !!problems[key];
           const matched = key === "confirm" && valid;
@@ -168,10 +183,12 @@ export function Security({ user, demo }: { user: User; demo: boolean }) {
             password.
           </p>
         )}
-        <div className="profile-actions">
-          <button type="button" onClick={clear}>
-            Cancel
-          </button>
+        <div className={reset ? undefined : "profile-actions"}>
+          {!reset && (
+            <button type="button" onClick={clear}>
+              Cancel
+            </button>
+          )}
           <button className="primary" disabled={!valid}>
             {busy ? (
               <>
@@ -180,6 +197,8 @@ export function Security({ user, demo }: { user: User; demo: boolean }) {
               </>
             ) : demo ? (
               "Test password form"
+            ) : reset ? (
+              "Save new password"
             ) : (
               "Update password"
             )}

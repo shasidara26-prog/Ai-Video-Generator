@@ -1,3 +1,4 @@
+import { resetLifetime } from "./reset-mail.ts";
 import {
   Router,
   type Request,
@@ -18,6 +19,7 @@ import {
   User,
   Workspace,
   Invitation,
+  OneTimeToken,
   Session,
 } from "./identity.ts";
 
@@ -72,7 +74,52 @@ function profile(user: Account) {
 function fail(res: Response, status: number, code: string) {
   res.status(status).json({ error: { code } });
 }
-export function authRouter(secret: string, origin: string) {
+export type ResetDelivery = (email: string, url: string) => Promise<void>;
+const forgot = z.strictObject({ email });
+const reset = link.extend({ password: newPassword });
+async function replacePassword(
+  filter: { _id: Account["_id"]; status: "active"; sessionEpoch: number },
+  password: string,
+  resetDigest?: string,
+) {
+  const passwordHash = await hashPassword(password);
+  return mongoose.connection.transaction(async (tx) => {
+    const userId = filter._id;
+    if (resetDigest) {
+      const redeemed = await OneTimeToken.findOneAndDelete(
+        {
+          userId,
+          kind: "reset",
+          digest: resetDigest,
+          epoch: filter.sessionEpoch,
+          expiresAt: { $gt: new Date() },
+        },
+        { session: tx },
+      );
+      if (!redeemed) return false;
+    }
+    const result = await User.updateOne(
+      filter,
+      { $set: { passwordHash }, $inc: { sessionEpoch: 1 } },
+      { session: tx },
+    );
+    if (!result.modifiedCount) return false;
+    await Session.deleteMany(
+      { userId, epoch: { $lte: filter.sessionEpoch } },
+      { session: tx },
+    );
+    await OneTimeToken.deleteMany(
+      { userId, kind: "reset", epoch: { $lte: filter.sessionEpoch } },
+      { session: tx },
+    );
+    return true;
+  });
+}
+export function authRouter(
+  secret: string,
+  origin: string,
+  deliverReset?: ResetDelivery,
+) {
   if (secret.length < 32)
     throw Error("AUTH_SECRET must contain at least 32 characters");
   const secure = origin.startsWith("https://");
@@ -320,6 +367,126 @@ export function authRouter(secret: string, origin: string) {
     if (!updated) return invalid(res);
     res.json(profile(updated));
   });
+  const recoveryLimit = (field: "email" | "token") =>
+    rateLimit({
+      ...limits,
+      windowMs: 60000,
+      limit: 5,
+      keyGenerator(req) {
+        const parsed = (field === "email" ? email : link.shape.token).safeParse(
+          req.body?.[field],
+        );
+        return parsed.success ? digest(parsed.data) : "invalid";
+      },
+    });
+  // Serialize lookup, issuance and delivery per address in the single pilot API.
+  const deliveries = new Map<string, Promise<void>>();
+  async function activeReset(token: string) {
+    const record = await OneTimeToken.findOne({
+      kind: "reset",
+      digest: digest(token),
+      expiresAt: { $gt: new Date() },
+    });
+    if (
+      record &&
+      (await User.exists({
+        _id: record.userId,
+        status: "active",
+        sessionEpoch: record.epoch,
+      }))
+    )
+      return record;
+  }
+  router.post(
+    "/auth/validate-reset",
+    capacity,
+    recoveryLimit("token"),
+    async (req, res) => {
+      const input = link.safeParse(req.body);
+      if (!input.success || !(await activeReset(input.data.token)))
+        return fail(res, 410, "RESET_INVALID");
+      res.sendStatus(204);
+    },
+  );
+  router.post(
+    "/auth/forgot-password",
+    capacity,
+    recoveryLimit("email"),
+    async (req, res) => {
+      const input = forgot.safeParse(req.body);
+      if (!input.success) return fail(res, 400, "INVALID_INPUT");
+      if (!deliverReset) return fail(res, 503, "RECOVERY_UNAVAILABLE");
+      // Respond before the account lookup so eligibility and delivery are private.
+      res.sendStatus(204);
+      const address = input.data.email;
+      const previous = deliveries.get(address) ?? Promise.resolve();
+      const job = previous
+        .then(async () => {
+          const user = await User.findOne({
+            emailNormalized: address,
+            status: "active",
+          });
+          if (!user) return;
+          const token = randomToken();
+          await OneTimeToken.findOneAndUpdate(
+            { userId: user._id, kind: "reset" },
+            {
+              digest: digest(token),
+              epoch: user.sessionEpoch,
+              expiresAt: new Date(Date.now() + resetLifetime),
+            },
+            { upsert: true },
+          );
+          await deliverReset(
+            user.emailNormalized,
+            origin + "/reset-password#" + token,
+          );
+        })
+        .catch(() => {
+          console.error("Password recovery delivery failed");
+        });
+      deliveries.set(address, job);
+      await job;
+      if (deliveries.get(address) === job) deliveries.delete(address);
+    },
+  );
+  router.post(
+    "/auth/reset-password",
+    capacity,
+    recoveryLimit("token"),
+    async (req, res) => {
+      const input = reset.safeParse(req.body);
+      if (!input.success) return fail(res, 400, "INVALID_INPUT");
+      const record = await activeReset(input.data.token);
+      if (!record) return fail(res, 410, "RESET_INVALID");
+      // A reset link can be opened in a browser signed in to another account.
+      const access = await claims(req, "access");
+      const refresh = await claims(req, "refresh");
+      const browser = access ?? refresh;
+      const matching =
+        browser &&
+        (!refresh || refresh.id === browser.id) &&
+        (await Session.exists({
+          _id: browser.id,
+          userId: record.userId,
+          epoch: record.epoch,
+          expiresAt: { $gt: new Date() },
+          ...(!access && refresh ? { refreshDigest: refresh.hash } : {}),
+        }));
+      const changed = await replacePassword(
+        { _id: record.userId, sessionEpoch: record.epoch, status: "active" },
+        input.data.password,
+        record.digest,
+      );
+      if (!changed) return fail(res, 410, "RESET_INVALID");
+      if (!matching) {
+        res.sendStatus(204);
+        return;
+      }
+      res.set("X-Session-Cleared", "true");
+      clearSession(res);
+    },
+  );
   const passwordLimit = rateLimit({
     ...limits,
     windowMs: 60_000,
@@ -357,22 +524,7 @@ export function authRouter(secret: string, origin: string) {
         !(await verifyPassword(input.data.currentPassword, record.passwordHash))
       )
         return fail(res, 400, "INCORRECT_PASSWORD");
-      const passwordHash = await hashPassword(input.data.newPassword);
-      // The epoch check lets only one competing change succeed and invalidates
-      // all earlier sessions, including any created by an in-flight login.
-      const changed = await mongoose.connection.transaction(async (tx) => {
-        const result = await User.updateOne(
-          filter,
-          { $set: { passwordHash }, $inc: { sessionEpoch: 1 } },
-          { session: tx },
-        );
-        if (!result.modifiedCount) return false;
-        await Session.deleteMany(
-          { userId: user._id, epoch: { $lte: user.sessionEpoch } },
-          { session: tx },
-        );
-        return true;
-      });
+      const changed = await replacePassword(filter, input.data.newPassword);
       if (!changed) return invalid(res);
       clearSession(res);
     },

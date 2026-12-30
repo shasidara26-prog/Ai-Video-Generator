@@ -139,8 +139,9 @@ Paths are relative to `/api/v1`. The success column names the schema in [openapi
 | `GET /auth/csrf` | Issue session or pre-login CSRF token | 200 Csrf |
 | `POST /auth/register` | Redeem invitation | 200 Auth |
 | `POST /auth/login` | Create session | 200 Auth |
-| `POST /auth/forgot-password` | Request reset without revealing account existence | 204  |
-| `POST /auth/reset-password` | Consume token and revoke sessions | 204  |
+| `POST /auth/forgot-password` | Request reset with email. Neutral response for any valid address. Local delivery only during pilot | 204  |
+| `POST /auth/validate-reset` | Check the token without consuming it. Ineligible links return 410 RESET_INVALID. Recheck on submission | 204  |
+| `POST /auth/reset-password` | Accept token and password. Consume latest 15-minute link and revoke the recovered account’s sessions. Only a matching browser session receives cookie deletion and X-Session-Cleared=true. Invalid, expired or used link returns 410 RESET_INVALID | 204  |
 | `POST /auth/refresh` | Rotate refresh credentials | 200 Auth |
 | `POST /auth/change-password` | Verify current password, save a different 12–256 character password with at least one non-whitespace character and revoke all sessions. Send X-Profile-Id and X-CSRF-Token. Five attempts per account per minute. | 204 |
 | `POST /auth/logout` | Revoke current session and clear cookies | 204  |

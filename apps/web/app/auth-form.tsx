@@ -87,6 +87,109 @@ export function Access({ join = false }: { join?: boolean }) {
     }
   }
   return (
+    <AccessLayout>
+      {" "}
+      <h1>
+        {invalid
+          ? "Invitation unavailable"
+          : join
+            ? "Join Forma"
+            : "Welcome back"}
+      </h1>
+      <p>
+        {invalid
+          ? "This link has expired or has already been used. Ask your administrator for a new invitation."
+          : join
+            ? invite
+              ? "Create your " + invite.role + " account to enter the studio."
+              : "Checking your invitation…"
+            : "Sign in to your Forma studio workspace."}
+      </p>
+      {note && <p role="status">{note}</p>}
+      {!invalid && (!join || invite) && (
+        <form method="post" onSubmit={submit}>
+          <label>
+            Email address
+            <span className="field">
+              <input
+                type="email"
+                name="email"
+                autoComplete="email"
+                required
+                placeholder="you@example.com"
+                readOnly={join}
+                defaultValue={invite?.email}
+              />
+              {join && <LockKeyhole size={16} />}
+            </span>
+          </label>
+          {join && (
+            <label>
+              Display name
+              <input
+                name="displayName"
+                autoComplete="name"
+                placeholder="Your name"
+                required
+                maxLength={80}
+              />
+            </label>
+          )}
+          <label htmlFor="password">Password</label>
+          <div className="field">
+            <input
+              id="password"
+              type={visible ? "text" : "password"}
+              name="password"
+              required
+              autoComplete={join ? "new-password" : "current-password"}
+              maxLength={256}
+              pattern={join ? ".*\\S.*" : undefined}
+              title={
+                join
+                  ? "Include at least one non-whitespace character."
+                  : undefined
+              }
+              minLength={join ? 12 : 1}
+              placeholder={
+                join ? "At least 12 characters" : "Enter your password"
+              }
+            />
+            <button
+              type="button"
+              aria-label={visible ? "Hide password" : "Show password"}
+              onClick={() => setVisible(!visible)}
+            >
+              {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
+          <button className="primary" disabled={busy}>
+            {busy
+              ? "Please wait…"
+              : join
+                ? "Create account and join"
+                : "Sign in"}
+          </button>
+        </form>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {join ? (
+        <p>
+          Already a member? <a href="/sign-in">Sign in</a>
+        </p>
+      ) : (
+        <>
+          <p>New to Forma? Open your invitation link to join.</p>
+          <p>
+            <a href="/forgot-password">Forgot password?</a>
+          </p>
+        </>
+      )}
+    </AccessLayout>
+  );
+}
+export function AccessLayout({ children }: { children: React.ReactNode }) {
+  return (
     <main className="access">
       <div className="entry">
         <header>
@@ -99,107 +202,7 @@ export function Access({ join = false }: { join?: boolean }) {
             <Theme />
           </div>
         </header>
-        <div className="form-wrap">
-          <h1>
-            {invalid
-              ? "Invitation unavailable"
-              : join
-                ? "Join Forma"
-                : "Welcome back"}
-          </h1>
-          <p>
-            {invalid
-              ? "This link has expired or has already been used. Ask your administrator for a new invitation."
-              : join
-                ? invite
-                  ? "Create your " +
-                    invite.role +
-                    " account to enter the studio."
-                  : "Checking your invitation…"
-                : "Sign in to your Forma studio workspace."}
-          </p>
-          {note && <p role="status">{note}</p>}
-          {!invalid && (!join || invite) && (
-            <form method="post" onSubmit={submit}>
-              <label>
-                Email address
-                <span className="field">
-                  <input
-                    type="email"
-                    name="email"
-                    autoComplete="email"
-                    required
-                    placeholder="you@example.com"
-                    readOnly={join}
-                    defaultValue={invite?.email}
-                  />
-                  {join && <LockKeyhole size={16} />}
-                </span>
-              </label>
-              {join && (
-                <label>
-                  Display name
-                  <input
-                    name="displayName"
-                    autoComplete="name"
-                    placeholder="Your name"
-                    required
-                    maxLength={80}
-                  />
-                </label>
-              )}
-              <label htmlFor="password">Password</label>
-              <div className="field">
-                <input
-                  id="password"
-                  type={visible ? "text" : "password"}
-                  name="password"
-                  required
-                  autoComplete={join ? "new-password" : "current-password"}
-                  maxLength={256}
-                  pattern={join ? ".*\\S.*" : undefined}
-                  title={
-                    join
-                      ? "Include at least one non-whitespace character."
-                      : undefined
-                  }
-                  minLength={join ? 12 : 1}
-                  placeholder={
-                    join ? "At least 12 characters" : "Enter your password"
-                  }
-                />
-                <button
-                  type="button"
-                  aria-label={visible ? "Hide password" : "Show password"}
-                  onClick={() => setVisible(!visible)}
-                >
-                  {visible ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
-              <button className="primary" disabled={busy}>
-                {busy
-                  ? "Please wait…"
-                  : join
-                    ? "Create account and join"
-                    : "Sign in"}
-              </button>
-            </form>
-          )}
-          {error && <p role="alert">{error}</p>}
-          {join ? (
-            <p>
-              Already a member? <a href="/sign-in">Sign in</a>
-            </p>
-          ) : (
-            <>
-              <p>New to Forma? Open your invitation link to join.</p>
-              <details>
-                <summary>Forgot password?</summary>Contact your workspace
-                administrator for help with account access.
-              </details>
-            </>
-          )}
-        </div>
+        <div className="form-wrap">{children} </div>
       </div>
       <div className="art" aria-hidden="true">
         <div className="sculpture">

@@ -9,10 +9,12 @@ import {
   randomToken,
   User,
   Invitation,
+  OneTimeToken,
+  digest,
   Session,
 } from "./identity.ts";
 
-test("invitation, session rotation, replay, logout and account suspension", async (t) => {
+test("auth and account recovery", { timeout: 30000 }, async (t) => {
   const uri = process.env.MONGODB_URI;
   assert.ok(
     uri && /^mongodb:\/\/(127\.0\.0\.1|localhost):\d+\//.test(uri),
@@ -21,8 +23,12 @@ test("invitation, session rotation, replay, logout and account suspension", asyn
   const dbName = "auth_test_" + randomToken();
   await mongoose.connect(uri, { dbName, serverSelectionTimeoutMS: 4000 });
   const origin = "http://127.0.0.1:3000";
+  let deliver: (value: string) => void | Promise<void>;
   const server = createApp(() => "connected", {
     origin,
+    deliverReset: async (address, url) => {
+      await deliver(address + " " + url);
+    },
     secret: randomToken(),
   }).listen(0, "127.0.0.1");
   t.after(async () => {
@@ -233,6 +239,36 @@ test("invitation, session rotation, replay, logout and account suspension", asyn
   assert.equal(rejected.status, 400);
   assert.equal((await rejected.json()).error.code, "INCORRECT_PASSWORD");
   assert.equal((await request("me")).status, 200);
+  const forgot = "auth/forgot-password",
+    reset = "auth/reset-password";
+  async function issue() {
+    const mail = new Promise<string>((resolve) => {
+      deliver = resolve;
+    });
+    const response = await request(forgot, { email: email.toUpperCase() });
+    assert.equal(response.status, 204);
+    assert.equal(await response.text(), "");
+    const delivered = await Promise.race([
+      mail,
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(Error("Missing reset delivery")), 3000).unref(),
+      ),
+    ]);
+    const prefix = email + " " + origin + "/reset-password#";
+    assert.ok(delivered.startsWith(prefix));
+    const token = delivered.slice(prefix.length);
+    assert.ok(await OneTimeToken.exists({ digest: digest(token) }));
+    return { token, password: randomToken() };
+  }
+  assert.equal(
+    (await request(forgot, { email: "missing@example.com" })).status,
+    204,
+  );
+  const check = (value: { token: string }) =>
+    request("auth/validate-reset", { token: value.token });
+  assert.equal((await request(forgot, { email: "user@example" })).status, 400);
+  const beforeChange = await issue();
+  assert.equal((await check(beforeChange)).status, 204);
   const competing = await Promise.all([
     request(path, change, headers),
     request(path, change, headers),
@@ -251,6 +287,85 @@ test("invitation, session rotation, replay, logout and account suspension", asyn
   credentials.password = change.newPassword;
   assert.equal((await request("auth/login", credentials)).status, 200);
   assert.equal((await request(path, change, headers)).status, 429);
-  await User.updateOne({}, { $set: { status: "disabled" } });
+  assert.equal((await request(reset, beforeChange)).status, 410);
+  const expiredReset = await issue();
+  await OneTimeToken.updateOne({}, { $set: { expiresAt: new Date(0) } });
+  assert.equal((await check(expiredReset)).status, 410);
+  assert.equal((await request(reset, expiredReset)).status, 410);
+  const replaced = await issue();
+  const valid = await issue();
+  assert.equal((await request(reset, replaced)).status, 410);
+  assert.equal(
+    (await request(reset, { ...valid, password: " ".repeat(12) })).status,
+    400,
+  );
+  assert.equal((await check(valid)).status, 204);
+  const preReset = { ...jar };
+  const results = await Promise.all([
+    request(reset, valid),
+    request(reset, valid),
+  ]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [204, 410]);
+  assert.equal(await Session.countDocuments({ userId: profile.id }), 0);
+  const success = results.find((r) => r.status === 204)!;
+  assert.equal(success.headers.get("X-Session-Cleared"), "true");
+  assert.equal(jar.forma_access, "forma_access=");
+  jar = preReset;
+  assert.equal((await request("me")).status, 401);
+  assert.equal((await request(reset, valid)).status, 410);
+  assert.equal((await request("auth/login", credentials)).status, 401);
+  credentials.password = valid.password;
+  assert.equal((await request("auth/login", credentials)).status, 200);
+  // Hold the first delivery open while a second request is accepted.
+  const primary = { ...jar };
+  const other = "alternate@example.com";
+  const otherInvite = await invite(other, "creator");
+  assert.equal(
+    (
+      await request("auth/register", {
+        token: otherInvite,
+        password,
+        displayName: "Alternate",
+      })
+    ).status,
+    200,
+  );
+  jar = primary;
+  let release!: () => void;
+  const blocked = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let received!: (value: string) => void;
+  const first = new Promise<string>((resolve) => {
+    received = resolve;
+  });
+  deliver = async (value) => {
+    received(value);
+    await blocked;
+  };
+  assert.equal((await request(forgot, { email: other })).status, 204);
+  const firstToken = (await first).split("#")[1];
+  const second = new Promise<string>((resolve) => {
+    deliver = resolve;
+  });
+  assert.equal(
+    (await request(forgot, { email: other.toUpperCase() })).status,
+    204,
+  );
+  assert.equal((await check({ token: firstToken })).status, 204);
+  release();
+  const lastToken = (await second).split("#")[1];
+  assert.equal((await check({ token: firstToken })).status, 410);
+  const recovered = await request(reset, {
+    token: lastToken,
+    password: randomToken(),
+  });
+  assert.equal(recovered.status, 204);
+  assert.equal(recovered.headers.has("X-Session-Cleared"), false);
+  assert.equal(recovered.headers.has("set-cookie"), false);
+  assert.equal((await (await request("me")).json()).id, profile.id);
+  await User.updateOne({ _id: profile.id }, { $set: { status: "disabled" } });
+  assert.equal((await request(forgot, { email })).status, 204);
+  assert.equal((await request(forgot, { email })).status, 429);
   assert.equal((await request("auth/login", credentials)).status, 401);
 });

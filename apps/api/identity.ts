@@ -58,12 +58,30 @@ export const Session = model(
     { timestamps: true },
   ),
 );
+const oneTimeToken = new Schema(
+  {
+    userId: { type: Schema.Types.ObjectId, required: true },
+    kind: { ...required, enum: ["reset"] },
+    digest: required,
+    epoch: { type: Number, required: true },
+    expiresAt,
+  },
+  { timestamps: true, collection: "oneTimeTokens" },
+);
+oneTimeToken.index({ kind: 1, digest: 1 }, { unique: true });
+oneTimeToken.index(
+  { kind: 1, userId: 1 },
+  { unique: true, partialFilterExpression: { kind: "reset" } },
+);
+export const OneTimeToken = model("OneTimeToken", oneTimeToken);
+
 export async function prepareIdentity() {
   await Promise.all([
     User.init(),
     Invitation.init(),
     Workspace.init(),
     Session.init(),
+    OneTimeToken.init(),
   ]);
 }
 export const email = z.string().trim().toLowerCase().max(254).email();

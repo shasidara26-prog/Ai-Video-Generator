@@ -1,3 +1,4 @@
+import { localResetMailbox } from "./reset-mail.ts";
 import { prepareIdentity } from "./identity.ts";
 import { apiConfig } from "@video/runtime";
 import mongoose from "mongoose";
@@ -15,6 +16,17 @@ if (MONGODB_URI) {
     process.exit(1);
   }
 }
+const origin = process.env.WEB_ORIGIN || "http://127.0.0.1:3000";
+const localMailbox =
+  process.env.NODE_ENV !== "production" &&
+  /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin) &&
+  /^mongodb:\/\/(127\.0\.0\.1|localhost):\d+\//.test(MONGODB_URI ?? "");
+const deliverReset =
+  localMailbox && process.env.AUTH_SECRET
+    ? await localResetMailbox(
+        new URL("../../.local/reset-mail/", import.meta.url),
+      )
+    : undefined;
 const app = createApp(
   () =>
     !MONGODB_URI
@@ -25,7 +37,8 @@ const app = createApp(
   MONGODB_URI && process.env.AUTH_SECRET
     ? {
         secret: process.env.AUTH_SECRET,
-        origin: process.env.WEB_ORIGIN || "http://127.0.0.1:3000",
+        origin,
+        deliverReset,
       }
     : undefined,
 );

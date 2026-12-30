@@ -68,7 +68,7 @@ This diagram highlights the main reads and writes. The collection dictionary bel
 | workspaces | ownerId ID, state active or suspended, defaultBrandId? ID, storageBytes L | U(ownerId). No public workspace switching. |
 | invitations | emailNormalized S, invitedBy ID, tokenDigest S, state Key, expiresAt D, acceptedAt? D, purgeAt? D | U(tokenDigest), U(emailNormalized) P pending, TTL(purgeAt). Expire stale pending invite on reissue. |
 | sessions | userId ID, familyId Key, refreshDigest S, epoch I, state active, rotated or revoked, replacedBy? ID, expiresAt D, revokedAt? D, purgeAt D | U(refreshDigest), (userId, state), (familyId), TTL(purgeAt). Keep rotated history through reuse detection. |
-| oneTimeTokens | userId ID, kind reset or oauth, digest S, sessionId? ID, workspaceId? ID, expiresAt D, consumedAt? D | U(kind, digest), TTL(expiresAt). OAuth requires initiating session and workspace. |
+| oneTimeTokens | userId ID, kind reset or oauth, digest S, epoch I for reset, sessionId? ID, workspaceId? ID, expiresAt D, consumedAt? D | U(kind, digest), U(kind, userId) for reset, TTL(expiresAt). Reset records are deleted on use. OAuth requires initiating session and workspace. |
 | brandKits | W, version I, settings Brand, deletedAt? D | (W, -updatedAt). Soft deletion preserves copied snapshot settings. |
 | systemSettings | singleton Key, version I, dailyLimitMicros? L, storageAllowanceBytes L, publishingPaused B, publishEpoch L, changedBy ID | U(singleton). Absence of a budget disables unattended paid work. Pause is global. |
 

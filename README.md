@@ -54,6 +54,12 @@ Run `pnpm invite admin@example.com admin` for the first local administrator. Use
 
 Run `pnpm test:auth` against the local replica set. It creates and drops a separate randomly named test database. Keep this unauthenticated MongoDB instance on a trusted local machine only.
 
+### Local password recovery
+
+Open [Forgot password](http://127.0.0.1:3000/forgot-password) and enter an existing local test account’s email. The response is identical for unknown and disabled accounts. In development with loopback HTTP and local MongoDB, open the newest matching file in `.local/reset-mail/`. No email is sent. Anyone with access to the file can use the link, so keep it private. The local API removes expired messages on startup and once a minute while running. Production recovery requests return 503 until a mail provider is configured.
+
+Open the link within 15 minutes and choose a password with 12–256 characters including a non-space character. Only the latest link works. Reopen it from the file if you reload the page before saving. Successful recovery ends every session for that account. A different account already signed in to this browser stays signed in.
+
 ## Offline CLI
 
 ```sh

@@ -314,13 +314,13 @@
         }
       }
     },
-    "/auth/reset-password": {
+    "/auth/validate-reset": {
       "post": {
         "tags": [
           "Identity"
         ],
-        "operationId": "resetPassword",
-        "summary": "Consume token and revoke sessions",
+        "operationId": "validateReset",
+        "summary": "Check a password reset link without consuming it",
         "parameters": [
           {
             "name": "X-CSRF-Token",
@@ -333,7 +333,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Consume token and revoke sessions"
+            "description": "Unexpired reset link for an active account"
           },
           "default": {
             "$ref": "#/components/responses/Failure"
@@ -361,6 +361,9 @@
           },
           "503": {
             "$ref": "#/components/responses/Failure"
+          },
+          "410": {
+            "$ref": "#/components/responses/Failure"
           }
         },
         "security": [],
@@ -373,10 +376,105 @@
                 "type": "object",
                 "properties": {
                   "token": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{43}$",
+                    "writeOnly": true
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/reset-password": {
+      "post": {
+        "tags": [
+          "Identity"
+        ],
+        "operationId": "resetPassword",
+        "summary": "Consume token and revoke sessions",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Consume token and revoke sessions",
+            "headers": {
+              "X-Session-Cleared": {
+                "description": "Present only when the browser session belonged to the recovered account and its cookies were cleared.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "true"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "400": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "403": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "404": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "409": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "422": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "429": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "503": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "410": {
+            "$ref": "#/components/responses/Failure"
+          }
+        },
+        "security": [],
+        "x-access": "public",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{43}$",
+                    "writeOnly": true
                   },
                   "password": {
-                    "type": "string"
+                    "type": "string",
+                    "format": "password",
+                    "writeOnly": true,
+                    "minLength": 12,
+                    "maxLength": 256,
+                    "pattern": "\\S"
                   }
                 },
                 "additionalProperties": false,

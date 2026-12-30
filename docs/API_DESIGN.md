@@ -142,6 +142,7 @@ Paths are relative to `/api/v1`. The success column names the schema in [openapi
 | `POST /auth/forgot-password` | Request reset without revealing account existence | 204  |
 | `POST /auth/reset-password` | Consume token and revoke sessions | 204  |
 | `POST /auth/refresh` | Rotate refresh credentials | 200 Auth |
+| `POST /auth/change-password` | Verify current password, save a different 12–256 character password with at least one non-whitespace character and revoke all sessions. Send X-Profile-Id and X-CSRF-Token. Five attempts per account per minute. | 204 |
 | `POST /auth/logout` | Revoke current session and clear cookies | 204  |
 | `GET /me` | Read current profile | 200 User |
 | `PATCH /me` | Edit preferences. Require X-Profile-Id from GET /me and reject missing or mismatched IDs with 409 ACCOUNT_CHANGED. | 200 User |

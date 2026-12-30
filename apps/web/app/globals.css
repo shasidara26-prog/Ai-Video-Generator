@@ -1176,3 +1176,46 @@ button:disabled {
 .profile-tabs button:hover {
   color: var(--ink);
 }
+.security-form {
+  max-width: 560px;
+}
+.security-icon {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  color: var(--link);
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.security-form input {
+  padding-right: 46px;
+}
+.security-form .field button {
+  display: flex;
+  align-items: center;
+}
+.security-form .profile-actions {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.security-form .password-feedback {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  margin-top: 6px;
+}
+.security-form [data-error="true"] {
+  color: #b82a38;
+}
+.night .security-form [data-error="true"] {
+  color: #ffabab;
+}
+
+.password-count {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}

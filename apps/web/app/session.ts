@@ -83,6 +83,17 @@ export async function updateProfile(
 ): Promise<User> {
   return accountWrite("/me", id, changes);
 }
+export async function changePassword(
+  id: string,
+  currentPassword: string,
+  newPassword: string,
+) {
+  await accountWrite("/auth/change-password", id, {
+    currentPassword,
+    newPassword,
+  });
+  notifyTabs("forma-logout");
+}
 async function accountWrite(path: string, id: string, body: object) {
   const save = () => write(path, body, id);
   const submit = () =>

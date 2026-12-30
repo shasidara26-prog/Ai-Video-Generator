@@ -53,7 +53,10 @@ test("profile writes use access cookies and require account and CSRF headers", (
     spec.components.securitySchemes.accessCookie.name,
     "forma_access",
   );
-  for (const operation of [spec.paths["/me"].patch]) {
+  for (const operation of [
+    spec.paths["/me"].patch,
+    spec.paths["/auth/change-password"].post,
+  ]) {
     assert.deepEqual(operation.security ?? spec.security, [
       { accessCookie: [] },
     ]);

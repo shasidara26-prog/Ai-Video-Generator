@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { Theme, Logo } from "../ui";
 import { post, type User } from "../session";
+import { Security } from "./security";
 import { Profile } from "./profile";
 import { Film } from "./film";
 const ideas = ["Product reveal", "Ocean documentary", "Excel tutorial"];
@@ -64,13 +65,13 @@ export function Workspace({
   useEffect(() => {
     const sync = () => {
       const tab = window.location.hash.slice(1);
-      setSettings(tab === "profile" ? tab : "");
+      setSettings(tab === "profile" || tab === "security" ? tab : "");
     };
     sync();
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
-  function navigate(tab: "profile" | "home") {
+  function navigate(tab: "profile" | "security" | "home") {
     setSettings(tab === "home" ? "" : tab);
     setMenu("");
     setDrawer(false);
@@ -275,11 +276,22 @@ export function Workspace({
                 >
                   Profile
                 </button>
-                <button type="button" disabled>
+                <button
+                  aria-current={settings === "security" ? "page" : undefined}
+                  onClick={() => navigate("security")}
+                >
                   Security
                 </button>
               </div>
-              <Profile user={user} demo={demo} onSaved={onSaved ?? setLocal} />
+              {settings === "security" ? (
+                <Security user={user} demo={demo} />
+              ) : (
+                <Profile
+                  user={user}
+                  demo={demo}
+                  onSaved={onSaved ?? setLocal}
+                />
+              )}
             </div>
           ) : (
             <>

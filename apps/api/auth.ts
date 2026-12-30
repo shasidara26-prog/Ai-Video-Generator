@@ -45,9 +45,16 @@ const preferences = z
     emailReminders: z.boolean().optional(),
   })
   .refine((fields) => Object.keys(fields).length > 0);
+const newPassword = z.string().min(12).max(256).regex(/\S/);
+const passwordChange = z
+  .strictObject({
+    currentPassword: login.shape.password,
+    newPassword,
+  })
+  .refine((input) => input.currentPassword !== input.newPassword);
 const registration = link.extend({
   displayName,
-  password: z.string().min(12).max(256),
+  password: newPassword,
 });
 type Account = InstanceType<typeof User>;
 function profile(user: Account) {
@@ -313,11 +320,63 @@ export function authRouter(secret: string, origin: string) {
     if (!updated) return invalid(res);
     res.json(profile(updated));
   });
+  const passwordLimit = rateLimit({
+    ...limits,
+    windowMs: 60_000,
+    limit: 5,
+    keyGenerator: (_req, res) => res.locals.passwordUser.id,
+  });
   function clearSession(res: Response) {
     for (const kind of ["access", "refresh", "csrf"])
       res.clearCookie(name(kind), cookie);
     res.sendStatus(204);
   }
+  router.post(
+    "/auth/change-password",
+    async (req, res, next) => {
+      const current = await currentAccount(req);
+      if (!current) return invalid(res);
+      if (req.get("X-Profile-Id") !== current.user.id)
+        return fail(res, 409, "ACCOUNT_CHANGED");
+      res.locals.passwordUser = current.user;
+      next();
+    },
+    passwordLimit,
+    async (req, res) => {
+      const input = passwordChange.safeParse(req.body);
+      if (!input.success) return fail(res, 400, "INVALID_INPUT");
+      const user: Account = res.locals.passwordUser;
+      const filter = {
+        _id: user._id,
+        status: "active" as const,
+        sessionEpoch: user.sessionEpoch,
+      };
+      const record = await User.findOne(filter).select("+passwordHash");
+      if (!record) return invalid(res);
+      if (
+        !(await verifyPassword(input.data.currentPassword, record.passwordHash))
+      )
+        return fail(res, 400, "INCORRECT_PASSWORD");
+      const passwordHash = await hashPassword(input.data.newPassword);
+      // The epoch check lets only one competing change succeed and invalidates
+      // all earlier sessions, including any created by an in-flight login.
+      const changed = await mongoose.connection.transaction(async (tx) => {
+        const result = await User.updateOne(
+          filter,
+          { $set: { passwordHash }, $inc: { sessionEpoch: 1 } },
+          { session: tx },
+        );
+        if (!result.modifiedCount) return false;
+        await Session.deleteMany(
+          { userId: user._id, epoch: { $lte: user.sessionEpoch } },
+          { session: tx },
+        );
+        return true;
+      });
+      if (!changed) return invalid(res);
+      clearSession(res);
+    },
+  );
   router.post("/auth/refresh", async (req, res) => {
     const token = await claims(req, "refresh");
     if (!token) return invalid(res);

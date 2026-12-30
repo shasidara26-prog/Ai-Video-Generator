@@ -93,6 +93,13 @@ test("invitation, session rotation, replay, logout and account suspension", asyn
   );
   const token = await invite(email, "admin");
   const registration = { token, password, displayName: "Local Test" };
+  for (const invalid of ["short", " ".repeat(12), "a".repeat(257)]) {
+    assert.equal(
+      (await request("auth/register", { ...registration, password: invalid }))
+        .status,
+      400,
+    );
+  }
   assert.equal((await request("auth/register", registration)).status, 200);
   assert.equal((await request("auth/register", registration)).status, 410);
   const profile = await (await request("me")).json();
@@ -196,6 +203,54 @@ test("invitation, session rotation, replay, logout and account suspension", asyn
     429,
   );
   assert.equal((await request("auth/login", credentials)).status, 200);
+  const path = "auth/change-password";
+  const change = { currentPassword: password, newPassword: randomToken() };
+  const secondSession = { ...jar };
+  assert.equal((await request("auth/login", credentials)).status, 200);
+  const firstSession = { ...jar };
+  assert.equal(
+    (await request(path, change, { ...headers, "x-csrf-token": "bad" })).status,
+    403,
+  );
+  assert.equal(
+    (await request(path, change, { "x-profile-id": "someone-else" })).status,
+    409,
+  );
+  assert.equal(
+    (await request(path, { ...change, newPassword: " ".repeat(12) }, headers))
+      .status,
+    400,
+  );
+  assert.equal(
+    (await request(path, { ...change, newPassword: password }, headers)).status,
+    400,
+  );
+  const rejected = await request(
+    path,
+    { ...change, currentPassword: "wrong" },
+    headers,
+  );
+  assert.equal(rejected.status, 400);
+  assert.equal((await rejected.json()).error.code, "INCORRECT_PASSWORD");
+  assert.equal((await request("me")).status, 200);
+  const competing = await Promise.all([
+    request(path, change, headers),
+    request(path, change, headers),
+  ]);
+  assert.deepEqual(competing.map((r) => r.status).sort(), [204, 401]);
+  assert.equal(jar.forma_access, "forma_access=");
+  assert.equal(jar.forma_refresh, "forma_refresh=");
+  assert.equal(await Session.countDocuments({ userId: profile.id }), 0);
+  for (const oldSession of [firstSession, secondSession]) {
+    jar = oldSession;
+    assert.equal((await request("me")).status, 401);
+    assert.equal((await request("auth/refresh", {})).status, 401);
+    assert.equal((await request(path, change, headers)).status, 401);
+  }
+  assert.equal((await request("auth/login", credentials)).status, 401);
+  credentials.password = change.newPassword;
+  assert.equal((await request("auth/login", credentials)).status, 200);
+  assert.equal((await request(path, change, headers)).status, 429);
   await User.updateOne({}, { $set: { status: "disabled" } });
   assert.equal((await request("auth/login", credentials)).status, 401);
 });

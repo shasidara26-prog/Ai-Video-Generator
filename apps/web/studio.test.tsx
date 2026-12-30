@@ -33,6 +33,7 @@ test("workspace preserves same-user drafts, clears on account switch, signs out 
   });
   let id = "Alice";
   let reminders = false;
+  let attempts = 0;
   const delayed: { save?: Promise<Response>; session?: Promise<Response> } = {};
   t.mock.method(
     globalThis,
@@ -59,6 +60,21 @@ test("workspace preserves same-user drafts, clears on account switch, signs out 
           emailReminders: reminders,
         });
       if (url.endsWith("/csrf")) return Response.json({ csrfToken: "test" });
+      if (url.endsWith("/change-password")) {
+        assert.equal(init?.method, "POST");
+        assert.equal(new Headers(init?.headers).get("X-Profile-Id"), id);
+        assert.equal(new Headers(init?.headers).get("X-CSRF-Token"), "test");
+        assert.deepEqual(JSON.parse(String(init?.body)), {
+          currentPassword: "example current",
+          newPassword: "example replacement",
+        });
+        if (++attempts === 1)
+          return Response.json(
+            { error: { code: "INCORRECT_PASSWORD" } },
+            { status: 400 },
+          );
+        return new Response(null, { status: 204 });
+      }
       assert.ok(url.endsWith("/logout"));
       return new Response(null, { status: 204 });
     },
@@ -100,6 +116,57 @@ test("workspace preserves same-user drafts, clears on account switch, signs out 
   assert.match(document.body.textContent, /Changes saved/);
   assert.ok(reminders);
   assert.match(document.body.textContent, /Email delivery isn’t available yet/);
+  await click("Security");
+  const input = (field: string) =>
+    document.querySelector<HTMLInputElement>("#password-" + field)!;
+  async function fill(field: string, value: string) {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        "value",
+      )!.set!.call(input(field), value);
+      input(field).dispatchEvent(new window.Event("input", { bubbles: true }));
+    });
+  }
+  await fill("current", "example current");
+  await act(async () =>
+    document
+      .querySelector<HTMLButtonElement>('[aria-label="Show current password"]')!
+      .click(),
+  );
+  assert.equal(input("current").type, "text");
+  await click("Cancel");
+  assert.equal(input("current").value, "");
+  assert.equal(input("current").type, "password");
+  await fill("current", "example current");
+  for (const [value, warning] of [
+    [" ".repeat(12), /non-whitespace/],
+    ["short", /at least 12/],
+    ["x".repeat(257), /no more than 256/],
+    ["example current", /different password/],
+  ] as const) {
+    await fill("next", value);
+    await fill("confirm", value);
+    assert.match(document.body.textContent, warning);
+    assert.doesNotMatch(document.body.textContent, /Passwords match/);
+    await click("Update password");
+    assert.equal(attempts, 0);
+  }
+  await fill("next", "x".repeat(256));
+  await fill("confirm", "x".repeat(256));
+  assert.match(document.body.textContent, /256\/256/);
+  assert.match(document.body.textContent, /Passwords match/);
+  await fill("next", "example replacement");
+  await fill("confirm", "mismatch");
+  await click("Update password");
+  assert.equal(attempts, 0);
+  assert.match(document.body.textContent, /don’t match/);
+  await fill("confirm", "example replacement");
+  await click("Update password");
+  assert.match(document.body.textContent, /current password is incorrect/);
+  await click("Update password");
+  assert.equal(redirect, "/sign-in?passwordChanged");
+  assert.equal(input("next").value, "");
   // A pending PATCH for Alice returns after Bob's session check has begun.
   await click("Profile");
   await toggle();

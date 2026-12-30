@@ -1,6 +1,6 @@
 # AI Video Generator — project status and handoff
 
-**Start here when continuing work in another editor or AI session.** The signed-in studio uses the approved Screening Room dashboard. My Profile is implemented. Next up is F21 Change password. The video planner still runs separately on the command line. No release has been deployed as part of this work.
+**Start here when continuing work in another editor or AI session.** The signed-in studio uses the approved Screening Room dashboard. My Profile and Change password are implemented locally. Next up is F22 Forgot and reset password. The video planner still runs separately on the command line. No release has been deployed as part of this work.
 
 **Feature workflow** — Verify each feature, update this handoff and commit separately after user approval. Push approved work to develop.
 
@@ -80,3 +80,17 @@ The person or AI preparing the push updates this file as part of the change. Ref
 
 - Open My profile from the account menu or Settings in the sidebar. The signed-in [profile](http://127.0.0.1:3000/studio#profile) updates the top bar and stores display name, time zone and email reminders via PATCH /api/v1/me. Email and role are read-only. The [demo](http://127.0.0.1:3000/studio-preview#profile) changes only in memory.
 - See apps/web/app/studio/profile.tsx, apps/web/app/session.ts and apps/api/auth.ts. Tested the preview in light and dark themes including Cancel. Tested authenticated persistence in a temporary MongoDB database. No real account was edited. Reminder delivery is deferred. Profile saves require X-Profile-Id. A delayed response cannot override a newer session check. Verified standalone with TypeScript, ESLint, 21 automated tests and isolated MongoDB authentication tests.
+
+### 2026-12-30 · F21 Change password
+
+- Open [Settings → Security](http://127.0.0.1:3000/studio#security) in the authenticated studio. The [development preview](http://127.0.0.1:3000/studio-preview#security) validates sample text locally and sends no password. See apps/web/app/studio/security.tsx and apps/web/app/session.ts.
+- POST /api/v1/auth/change-password verifies the current password, accepts a different 12–256 character password, and updates the Argon2id hash, session epoch and session records in a MongoDB transaction. All devices must sign in again. The endpoint limits attempts to five per account per minute. See apps/api/auth.ts and docs/API_DESIGN.md.
+- Next implement F22 recovery including single-use reset links and neutral email confirmation.
+- Verification passed pnpm check, pnpm test (20 tests), pnpm test:auth and pnpm build. React tests cover validation, feedback and redirect. Isolated MongoDB tests cover competing updates, session revocation and login with the new password. Confirmed local preview HTTP 200 and missing CSRF HTTP 403. No live account credentials were changed.
+
+### 2026-12-30 · F20 and F21 review fixes
+
+- Aligned OpenAPI access-cookie authentication and required X-Profile-Id on profile saves. A late save no longer cancels a newer session check. Profile copy clarifies that reminder delivery is pending.
+- Registration and password changes reject whitespace-only new passwords without trimming valid input. Security shows minimum and maximum errors, a character counter and match feedback only for valid entries.
+- Passed pnpm check, pnpm test (19 backend/planner/contract and 2 React/session tests), pnpm test:auth on isolated MongoDB, pnpm build and git diff --check. Regression tests include a delayed account switch and password boundaries. Live browser QA was not repeated.
+- Next is F22 recovery.

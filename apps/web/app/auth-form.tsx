@@ -43,6 +43,8 @@ export function Access({ join = false }: { join?: boolean }) {
         });
     } else {
       const state = new URLSearchParams(location.search);
+      if (state.has("passwordChanged"))
+        setNote("Password updated. Sign in with your new password.");
       if (state.has("signedout")) setNote("You’ve signed out.");
       if (state.has("expired"))
         setNote("Your session expired. Sign in again to continue.");
@@ -155,6 +157,12 @@ export function Access({ join = false }: { join?: boolean }) {
                   required
                   autoComplete={join ? "new-password" : "current-password"}
                   maxLength={256}
+                  pattern={join ? ".*\\S.*" : undefined}
+                  title={
+                    join
+                      ? "Include at least one non-whitespace character."
+                      : undefined
+                  }
                   minLength={join ? 12 : 1}
                   placeholder={
                     join ? "At least 12 characters" : "Enter your password"

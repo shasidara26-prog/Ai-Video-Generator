@@ -46,7 +46,7 @@ test("invitation, session rotation, replay, logout and account suspension", asyn
     headers: Record<string, string> = {},
   ) {
     const response = await fetch(base + path, {
-      method: body ? "POST" : "GET",
+      method: body ? (path === "me" ? "PATCH" : "POST") : "GET",
       headers: {
         origin,
         cookie: Object.values(jar).join("; "),
@@ -98,6 +98,53 @@ test("invitation, session rotation, replay, logout and account suspension", asyn
   const profile = await (await request("me")).json();
   assert.equal(profile.role, "admin");
   assert.equal(profile.passwordHash, undefined);
+  const headers = { "x-profile-id": profile.id };
+  const edits = {
+    displayName: "  Maya Patel  ",
+    zone: "Asia/Kolkata",
+    emailReminders: true,
+  };
+  assert.equal(
+    (await request("me", edits, { "x-csrf-token": "wrong" })).status,
+    403,
+  );
+  assert.equal(
+    (await request("me", edits, { "x-profile-id": "different" })).status,
+    409,
+  );
+  assert.equal((await request("me", edits)).status, 409);
+  assert.equal(
+    (await request("me", edits, { "x-profile-id": "" })).status,
+    409,
+  );
+  assert.deepEqual(await (await request("me")).json(), profile);
+  for (const invalid of [
+    {},
+    { role: "creator" },
+    { email: "new@example.com" },
+    { displayName: "  " },
+    { zone: "Unknown/Place" },
+    { emailReminders: "false" },
+  ]) {
+    assert.equal((await request("me", invalid, headers)).status, 400);
+  }
+  const saved = await request("me", edits, { "x-profile-id": profile.id });
+  assert.equal(saved.status, 200);
+  assert.deepEqual(await saved.json(), {
+    ...profile,
+    ...edits,
+    displayName: "Maya Patel",
+  });
+  assert.equal(
+    (await request("me", { emailReminders: false }, headers)).status,
+    200,
+  );
+  assert.deepEqual(await (await request("me")).json(), {
+    ...profile,
+    displayName: "Maya Patel",
+    zone: "Asia/Kolkata",
+  });
+  assert.equal((await User.findById(profile.id))?.displayName, "Maya Patel");
   const old = { ...jar };
   const race = await Promise.all([
     request("auth/refresh", {}),
@@ -123,10 +170,12 @@ test("invitation, session rotation, replay, logout and account suspension", asyn
     401,
   );
   assert.equal((await request("auth/login", credentials)).status, 200);
+  assert.equal((await (await request("me")).json()).zone, "Asia/Kolkata");
   const beforeLogout = { ...jar };
   assert.equal((await request("auth/logout", {})).status, 204);
   assert.equal(jar.forma_access, "forma_access=");
   jar = beforeLogout;
+  assert.equal((await request("me", edits)).status, 401);
   assert.equal((await request("me")).status, 401);
   assert.equal((await request("auth/refresh", {})).status, 401);
   // Same proxy address, distinct normalized accounts. Invalid bodies avoid hashing.

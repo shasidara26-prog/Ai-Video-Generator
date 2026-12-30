@@ -25,8 +25,28 @@ const accessMs = 10 * 60 * 1000,
   refreshMs = 7 * 86400000;
 const login = z.strictObject({ email, password: z.string().min(1).max(256) });
 const link = z.strictObject({ token: z.string().regex(/^[\w-]{43}$/) });
+const displayName = z.string().trim().min(1).max(80);
+const preferences = z
+  .strictObject({
+    displayName: displayName.optional(),
+    zone: z
+      .string()
+      .max(100)
+      .regex(/^[A-Za-z][A-Za-z0-9_+./-]*$/)
+      .refine((zone) => {
+        try {
+          new Intl.DateTimeFormat("en", { timeZone: zone });
+          return true;
+        } catch {
+          return false;
+        }
+      })
+      .optional(),
+    emailReminders: z.boolean().optional(),
+  })
+  .refine((fields) => Object.keys(fields).length > 0);
 const registration = link.extend({
-  displayName: z.string().trim().min(1).max(80),
+  displayName,
   password: z.string().min(12).max(256),
 });
 type Account = InstanceType<typeof User>;
@@ -76,7 +96,7 @@ export function authRouter(secret: string, origin: string) {
     res.cookie(name("csrf"), csrfToken, cookie).json({ csrfToken });
   });
   router.use((req, res, next) => {
-    if (req.method !== "POST") return next();
+    if (req.method !== "POST" && req.method !== "PATCH") return next();
     const token = get(req, "csrf");
     if (
       req.get("origin") !== origin ||
@@ -258,7 +278,7 @@ export function authRouter(secret: string, origin: string) {
       return fail(res, 401, "INVALID_CREDENTIALS");
     deliver(res, user, workspace.id, await start(user));
   });
-  router.get("/me", async (req, res) => {
+  async function currentAccount(req: Request) {
     const token = await claims(req, "access");
     const session =
       token &&
@@ -266,10 +286,38 @@ export function authRouter(secret: string, origin: string) {
         _id: token.id,
         expiresAt: { $gt: new Date() },
       }));
-    const current = session && (await account(session.userId, session.epoch));
+    return session && account(session.userId, session.epoch);
+  }
+  router.get("/me", async (req, res) => {
+    const current = await currentAccount(req);
     if (!current) return invalid(res);
     res.json(profile(current.user));
   });
+  router.patch("/me", async (req, res) => {
+    const current = await currentAccount(req);
+    if (!current) return invalid(res);
+    // A tab may still contain a form for the previously signed-in account.
+    const expected = req.get("X-Profile-Id");
+    if (expected !== current.user.id) return fail(res, 409, "ACCOUNT_CHANGED");
+    const fields = preferences.safeParse(req.body);
+    if (!fields.success) return fail(res, 400, "INVALID_INPUT");
+    const updated = await User.findOneAndUpdate(
+      {
+        _id: current.user._id,
+        status: "active",
+        sessionEpoch: current.user.sessionEpoch,
+      },
+      { $set: fields.data },
+      { returnDocument: "after", runValidators: true },
+    );
+    if (!updated) return invalid(res);
+    res.json(profile(updated));
+  });
+  function clearSession(res: Response) {
+    for (const kind of ["access", "refresh", "csrf"])
+      res.clearCookie(name(kind), cookie);
+    res.sendStatus(204);
+  }
   router.post("/auth/refresh", async (req, res) => {
     const token = await claims(req, "refresh");
     if (!token) return invalid(res);
@@ -315,9 +363,7 @@ export function authRouter(secret: string, origin: string) {
     const token =
       (await claims(req, "refresh")) ?? (await claims(req, "access"));
     if (token) await Session.deleteOne({ _id: token.id });
-    for (const kind of ["access", "refresh", "csrf"])
-      res.clearCookie(name(kind), cookie);
-    res.sendStatus(204);
+    clearSession(res);
   });
   const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
     void _next;

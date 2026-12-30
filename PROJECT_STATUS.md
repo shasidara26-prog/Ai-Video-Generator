@@ -1,6 +1,8 @@
 # AI Video Generator — project status and handoff
 
-**Start here when continuing work in another editor or AI session.** The signed-in studio uses the approved Screening Room dashboard. Next up is saving the first workspace project. The video planner still runs separately on the command line. No release has been deployed as part of this work.
+**Start here when continuing work in another editor or AI session.** The signed-in studio uses the approved Screening Room dashboard. My Profile is implemented. Next up is F21 Change password. The video planner still runs separately on the command line. No release has been deployed as part of this work.
+
+**Feature workflow** — Verify each feature, update this handoff and commit separately after user approval. Push approved work to develop.
 
 **Branch policy** — Start from `develop`, the GitHub default. Integrate and test changes there. Merge a reviewed release from `develop` into `main` when ready to deploy. The initial scaffold on both branches is `5fa0570`. Check `git status -sb` and `git log -5 --oneline` for the current checkout and any later work.
 
@@ -9,7 +11,7 @@
 | Area | Current behavior | Code to start with |
 | --- | --- | --- |
 | Homepage | Next.js and Tailwind serve a white homepage with a looping muted reel, expanded player and sample gallery. Forma is a placeholder name. | [Homepage](apps/web/app/page.tsx) |
-| Identity | Local invitations, registration with an owner workspace, Argon2id passwords, login, rotating JWT cookies, logout and protected profile lookup. | [Routes](apps/api/auth.ts) · [Models](apps/api/identity.ts) · [Setup](README.md#local-sign-in) |
+| Identity | Local invitations, registration with an owner workspace, Argon2id passwords, login, rotating JWT cookies, logout and authenticated profile lookup and updates. | [Routes](apps/api/auth.ts) · [Models](apps/api/identity.ts) · [Setup](README.md#local-sign-in) |
 | Studio | Screening Room supports previewing a brief, animated artwork, sample playback, navigation, profile and sign-out. No project data is saved yet. Light and dark themes cover home, access, studio and diagnostics. | [Studio](apps/web/app/studio/page.tsx) · [Forms](apps/web/app/auth-form.tsx) |
 | API and diagnostics | Express exposes `GET /api/v1/health`. The Next.js proxy serves the same path. `/status` shows the API and MongoDB state using TanStack Query and Redux Toolkit. Disabled MongoDB is expected in lightweight mode. | [API](apps/api/app.ts) · [Status](apps/web/app/status/page.tsx) |
 | Local services | Optional Mongoose connection, single-node MongoDB replica set and Redis configuration. The BullMQ worker only answers diagnostic pings. | [Compose](compose.yaml) · [Worker](apps/worker/main.ts) · [Configuration](packages/runtime/index.ts) |
@@ -30,7 +32,9 @@
 
 ## Next proposed work
 
-Add an authenticated workspace-scoped project API and connect the studio brief. Verify that two accounts cannot read or change each other's drafts. Reconcile the [API contract](docs/openapi.json) and [identity design](docs/DB_DESIGN.md#identity-and-workspace-controls) with the local pilot. Each user owns one workspace, redemption consumes the invitation, and each session family stores the current refresh digest plus its predecessor for race detection. Invitation preview uses POST /api/v1/auth/invitation. Admin invitation UI, shared memberships, password reset and production deployment remain open.
+Finish Phase 1 with recovery, invitation management and role controls.
+
+For Phase 2, add an authenticated workspace-scoped project API and connect the studio brief. Verify that two accounts cannot read or change each other's drafts. Reconcile the [API contract](docs/openapi.json) and [identity design](docs/DB_DESIGN.md#identity-and-workspace-controls) with the local pilot. Each user owns one workspace, redemption consumes the invitation, and each session family stores the current refresh digest plus its predecessor for race detection. Invitation preview uses POST /api/v1/auth/invitation. Admin invitation UI, shared memberships, password reset and production deployment remain open.
 
 Refer to the [PRD](docs/PRD.md), [system design](docs/SYSTEM_DESIGN.md) and [pipeline strategy](docs/PIPELINE_STRATEGY.md) for the broader sequence.
 
@@ -71,3 +75,8 @@ The person or AI preparing the push updates this file as part of the change. Ref
 - Use [dashboard preview](http://127.0.0.1:3000/studio-preview) during development to inspect the shared UI with a fictional profile. The preview has no access to account data. [Studio](http://127.0.0.1:3000/studio) still checks authentication.
 - Generate draft only previews text and options locally. Calendar, Automations and Team are placeholders. Next connect workspace-scoped saved projects and replace the sample list with user data. Account editing and invitation controls remain pending.
 - Passed pnpm check, pnpm test (20 tests) and pnpm build. Verified light/dark appearance, autoplay, pause, resume and expanded preview on the local desktop preview. Mobile devices and live provider calls were not tested.
+
+### 2026-12-28 · F20 My Profile
+
+- Open My profile from the account menu or Settings in the sidebar. The signed-in [profile](http://127.0.0.1:3000/studio#profile) updates the top bar and stores display name, time zone and email reminders via PATCH /api/v1/me. Email and role are read-only. The [demo](http://127.0.0.1:3000/studio-preview#profile) changes only in memory.
+- See apps/web/app/studio/profile.tsx, apps/web/app/session.ts and apps/api/auth.ts. Tested the preview in light and dark themes including Cancel. Tested authenticated persistence in a temporary MongoDB database. No real account was edited. Reminder delivery is deferred. Profile saves require X-Profile-Id. A delayed response cannot override a newer session check. Verified standalone with TypeScript, ESLint, 21 automated tests and isolated MongoDB authentication tests.

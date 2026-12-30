@@ -954,3 +954,225 @@ button:disabled {
     min-height: clamp(350px, 53vh, 424px);
   }
 }
+
+.profile-page {
+  max-width: 720px;
+  margin: 0 auto 35px;
+}
+.workspace .profile-page h1 {
+  font-size: 34px;
+  letter-spacing: -0.05em;
+}
+.profile-tabs,
+.profile-intro,
+.reminders,
+.profile-actions,
+.profile-actions span,
+.profile-actions .primary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.profile-tabs {
+  gap: 30px;
+  border-bottom: 1px solid var(--line);
+  margin: 16px 0 27px;
+  font-size: 14px;
+}
+.profile-tabs button[aria-current] {
+  padding: 12px 2px;
+  color: var(--link);
+  border-bottom: 2px solid;
+  font-weight: 600;
+}
+.profile-tabs button {
+  color: var(--muted);
+}
+.profile-intro b {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  flex: none;
+  border-radius: 50%;
+  background: #4855d6;
+  color: white;
+  font-size: 21px;
+}
+.profile-intro h2 {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+.profile-page p {
+  font-size: 14px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.profile-page label {
+  display: block;
+  margin: 20px 0 7px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.profile-page input,
+.profile-page select {
+  background: var(--paper);
+  color: var(--ink);
+  width: 100%;
+  min-width: 0;
+  height: 45px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.profile-pair {
+  display: grid;
+  grid-template-columns: 1.65fr 1fr;
+  gap: 20px;
+}
+.profile-pair > div {
+  min-width: 0;
+}
+.locked,
+.zone-field {
+  position: relative;
+}
+.locked input {
+  color: var(--muted);
+  background: var(--panel);
+  padding-right: 36px;
+  text-overflow: ellipsis;
+}
+.locked svg,
+.zone-field svg {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  right: 15px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.zone-field svg {
+  left: 15px;
+}
+.zone-field select {
+  padding-left: 42px;
+  cursor: pointer;
+}
+.reminders {
+  border-block: 1px solid var(--line);
+  margin-top: 26px;
+  padding: 22px 0;
+}
+.reminders > svg {
+  flex: none;
+  color: var(--muted);
+}
+.reminders strong {
+  font-weight: 600;
+}
+.reminders button {
+  background: #838896;
+  width: 44px;
+  height: 25px;
+  border-radius: 30px;
+  flex: none;
+  margin-left: auto;
+  padding: 3px;
+}
+.reminders button span {
+  display: block;
+  background: white;
+  border-radius: 50%;
+  width: 19px;
+  height: 19px;
+}
+.reminders button[aria-checked="true"] {
+  background: #4855d6;
+}
+.reminders button[aria-checked="true"] span {
+  transform: translateX(19px);
+}
+.profile-actions {
+  justify-content: flex-end;
+  margin-top: 24px;
+  gap: 22px;
+  font-size: 14px;
+}
+.profile-actions span {
+  margin-right: auto;
+  color: var(--link);
+  gap: 5px;
+}
+.profile-actions .primary {
+  padding: 12px 21px;
+  font-size: 14px;
+}
+.profile-page .demo-note,
+.profile-page [role="alert"] {
+  margin-top: 14px;
+}
+.profile-page .demo-note a {
+  text-decoration: underline;
+  color: var(--link);
+}
+.profile-page [role="alert"] {
+  color: #bc2838;
+}
+.night .profile-page [role="alert"] {
+  color: #ffabab;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .profile-page,
+  .profile-actions svg {
+    animation: screen-in 0.22s ease-out;
+  }
+  .reminders button span {
+    transition: transform 0.18s;
+  }
+}
+@media (max-width: 600px) {
+  .profile-page {
+    padding: 12px 5px;
+  }
+  .profile-pair {
+    display: block;
+  }
+  .profile-actions {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .profile-actions span:not(:empty) {
+    width: 100%;
+  }
+  .profile-page input,
+  .profile-page select {
+    font-size: 16px;
+  }
+}
+@media (min-width: 951px) and (max-height: 800px) {
+  .profile-tabs {
+    margin: 6px 0 16px;
+  }
+  .profile-page label {
+    margin-top: 13px;
+  }
+  .reminders {
+    margin-top: 18px;
+    padding: 14px 0;
+  }
+  .profile-actions {
+    margin-top: 14px;
+  }
+  .profile-page {
+    margin-bottom: 0;
+  }
+}
+.profile-tabs button {
+  padding: 12px 2px;
+  border-bottom: 2px solid transparent;
+}
+.profile-tabs button:hover {
+  color: var(--ink);
+}

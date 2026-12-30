@@ -10,6 +10,8 @@ export default function Preview() {
         displayName: "Maya Lin",
         email: "maya@example.com",
         role: "admin",
+        zone: "Asia/Kolkata",
+        emailReminders: false,
       }}
       sessionError=""
     />

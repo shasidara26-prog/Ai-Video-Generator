@@ -1,5 +1,6 @@
 import { readHealth } from "../apps/web/app/status/health.ts";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createApp } from "../apps/api/app.ts";
@@ -42,4 +43,28 @@ test("status rejects errors and never treats 503 as healthy", async () => {
     true,
   );
   await assert.rejects(readHealth(Response.json(body, { status: 500 })));
+});
+
+test("profile writes use access cookies and require account and CSRF headers", () => {
+  const spec = JSON.parse(
+    readFileSync(new URL("../docs/openapi.json", import.meta.url), "utf8"),
+  );
+  assert.equal(
+    spec.components.securitySchemes.accessCookie.name,
+    "forma_access",
+  );
+  for (const operation of [spec.paths["/me"].patch]) {
+    assert.deepEqual(operation.security ?? spec.security, [
+      { accessCookie: [] },
+    ]);
+    assert.equal(operation["x-access"], "creator");
+    for (const name of ["X-Profile-Id", "X-CSRF-Token"]) {
+      assert.ok(
+        operation.parameters.some(
+          (p: { in: string; name: string; required: boolean }) =>
+            p.in === "header" && p.name === name && p.required,
+        ),
+      );
+    }
+  }
 });

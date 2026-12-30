@@ -2,6 +2,8 @@ export type User = {
   id: string;
   email: string;
   displayName: string;
+  zone: string;
+  emailReminders: boolean;
   role: "admin" | "creator";
 };
 export class AuthError extends Error {}
@@ -14,32 +16,32 @@ async function data(response: Response) {
   return body;
 }
 export async function post(path: string, body: object = {}) {
-  const send = () => sendPost(path, body);
+  const send = () => write("/auth/" + path, body);
   const result = await (navigator.locks
     ? navigator.locks.request("forma-post", send)
     : send());
-  if (["login", "register", "logout"].includes(path)) {
-    try {
-      localStorage.setItem(
-        path === "logout" ? "forma-logout" : "forma-login",
-        String(Date.now()),
-      );
-    } catch {
-      // Storage is optional. Other tabs also revalidate on focus.
-    }
-  }
+  if (["login", "register", "logout"].includes(path))
+    notifyTabs(path === "logout" ? "forma-logout" : "forma-login");
   return result;
 }
-async function sendPost(path: string, body: object) {
+function notifyTabs(key: "forma-login" | "forma-logout") {
+  try {
+    localStorage.setItem(key, String(Date.now()));
+  } catch {
+    // Storage is optional. Other tabs also revalidate on focus.
+  }
+}
+async function write(path: string, body: object, profileId?: string) {
   const { csrfToken } = await data(
     await fetch(base + "/auth/csrf", { cache: "no-store" }),
   );
   return data(
-    await fetch(base + "/auth/" + path, {
-      method: "POST",
+    await fetch(base + path, {
+      method: path === "/me" ? "PATCH" : "POST",
       headers: {
         "Content-Type": "application/json",
         "X-CSRF-Token": csrfToken,
+        ...(profileId ? { "X-Profile-Id": profileId } : {}),
       },
       body: JSON.stringify(body),
     }),
@@ -72,4 +74,27 @@ export async function session(): Promise<User | null> {
   return navigator.locks
     ? navigator.locks.request("forma-refresh", read)
     : read();
+}
+
+export type Preferences = Pick<User, "displayName" | "zone" | "emailReminders">;
+export async function updateProfile(
+  id: string,
+  changes: Partial<Preferences>,
+): Promise<User> {
+  return accountWrite("/me", id, changes);
+}
+async function accountWrite(path: string, id: string, body: object) {
+  const save = () => write(path, body, id);
+  const submit = () =>
+    navigator.locks ? navigator.locks.request("forma-post", save) : save();
+  try {
+    return await submit();
+  } catch (error) {
+    if (!(error instanceof AuthError) || error.message !== "SESSION_EXPIRED")
+      throw error;
+    const user = await session();
+    if (!user) throw error;
+    if (user.id !== id) throw new AuthError("ACCOUNT_CHANGED");
+    return submit();
+  }
 }

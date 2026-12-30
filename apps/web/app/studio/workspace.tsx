@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { Theme, Logo } from "../ui";
 import { post, type User } from "../session";
+import { Profile } from "./profile";
 import { Film } from "./film";
 const ideas = ["Product reveal", "Ocean documentary", "Excel tutorial"];
 const clips = [
@@ -47,14 +48,34 @@ const pages = [
   ["Settings", Settings],
 ] as const;
 export function Workspace({
-  user,
+  user: account,
+  onSaved,
   demo = false,
   sessionError,
 }: {
   user: User;
+  onSaved?: (user: User) => void;
   demo?: boolean;
   sessionError: string;
 }) {
+  const [local, setLocal] = useState(account);
+  const user = demo ? local : account;
+  const [settings, setSettings] = useState("");
+  useEffect(() => {
+    const sync = () => {
+      const tab = window.location.hash.slice(1);
+      setSettings(tab === "profile" ? tab : "");
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+  function navigate(tab: "profile" | "home") {
+    setSettings(tab === "home" ? "" : tab);
+    setMenu("");
+    setDrawer(false);
+    if (window.location.hash !== "#" + tab) window.location.hash = tab;
+  }
   const [error, setError] = useState(""),
     [menu, setMenu] = useState(""),
     [busy, setBusy] = useState(false);
@@ -123,7 +144,7 @@ export function Workspace({
             <Menu size={20} />
           </button>
           <Logo />
-          <span>Home</span>
+          <span>{settings ? "Settings" : "Home"}</span>
         </div>
         <div ref={tools} className="inline-tools">
           <button
@@ -165,7 +186,7 @@ export function Workspace({
             <div className="popover">
               {menu === "account" && (
                 <>
-                  <button onClick={() => setMenu("profile")}>
+                  <button onClick={() => navigate("profile")}>
                     <UserRound size={17} />
                     My profile
                   </button>
@@ -177,16 +198,6 @@ export function Workspace({
                       {busy ? "Signing out…" : "Sign out"}
                     </button>
                   )}
-                </>
-              )}
-              {menu === "profile" && (
-                <>
-                  <strong>{user.displayName}</strong>
-                  <p>{user.email}</p>
-                  <p>Role · {user.role}</p>
-                  <button onClick={() => setMenu("account")}>
-                    Back to account
-                  </button>
                 </>
               )}
               {menu === "alerts" && <p>No notifications yet.</p>}
@@ -205,6 +216,7 @@ export function Workspace({
                       <button
                         key={x}
                         onClick={() => {
+                          navigate("home");
                           setBrief(x);
                           setMenu("");
                         }}
@@ -233,11 +245,13 @@ export function Workspace({
                 title={name}
                 key={name}
                 aria-label={name}
-                aria-current={name === "Home" ? "page" : undefined}
+                aria-current={
+                  name === (settings ? "Settings" : "Home") ? "page" : undefined
+                }
                 onClick={() => {
                   setDrawer(false);
-                  if (name === "Home")
-                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  if (name === "Home" || name === "Settings")
+                    navigate(name === "Settings" ? "profile" : "home");
                   else setPanel(name);
                 }}
               >
@@ -251,87 +265,109 @@ export function Workspace({
           {(error || sessionError) && (
             <p role="alert">{error || sessionError}</p>
           )}
-          <div className="screening">
-            <div className="composer">
-              <h1>Create a video</h1>
-              <textarea
-                value={brief}
-                aria-label="Video brief"
-                onChange={(e) => setBrief(e.target.value)}
-                placeholder="Describe a video or paste a script…"
-              />
-              <div className="options">
-                <select
-                  aria-label="Aspect ratio"
-                  value={ratio}
-                  onChange={(e) => setRatio(e.target.value)}
-                >
-                  {["9:16", "16:9", "1:1"].map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Duration"
-                  value={duration}
-                  onChange={(e) => setDuration(e.target.value)}
-                >
-                  {["30s", "45s", "60s"].map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
+          {settings ? (
+            <div className="profile-page">
+              <h1>Settings</h1>
+              <div className="profile-tabs">
                 <button
-                  aria-pressed={!!voice}
-                  title="Toggle Brian narration"
-                  onClick={() => setVoice(voice ? "" : "Brian")}
+                  aria-current={settings === "profile" ? "page" : undefined}
+                  onClick={() => navigate("profile")}
                 >
-                  <AudioLines size={15} /> Voice
+                  Profile
                 </button>
-                <button
-                  aria-pressed={captions}
-                  onClick={() => setCaptions(!captions)}
-                >
-                  <Captions size={16} /> Captions
+                <button type="button" disabled>
+                  Security
                 </button>
               </div>
-              <button
-                className="primary"
-                onClick={() => {
-                  if (!brief.trim()) {
-                    setPanel("Templates");
-                    return;
-                  }
-                  setPreview(brief);
-                  setPanel("Draft");
-                }}
-              >
-                Generate draft <ArrowRight size={17} />
-              </button>
+              <Profile user={user} demo={demo} onSaved={onSaved ?? setLocal} />
             </div>
-            <Film />
-          </div>
-          <div className="work-heading">
-            <h2>Recent work</h2>
-            <button onClick={() => setPanel("Projects")}>
-              All projects <ArrowUpRight size={16} />
-            </button>
-          </div>
-          <div className="shelf">
-            {clips.map((c) => (
-              <button key={c.id} onClick={() => setPanel(c.title)}>
-                <span
-                  className="poster"
-                  style={{ backgroundImage: "url(/media/" + c.id + ".jpg)" }}
-                >
-                  <Play size={18} fill="white" />
-                </span>
-                <span>
-                  <b>{c.title}</b>
-                  <time>{c.length}</time>
-                  <em>{c.type}</em>
-                </span>
-              </button>
-            ))}
-          </div>
+          ) : (
+            <>
+              <div className="screening">
+                <div className="composer">
+                  <h1>Create a video</h1>
+                  <textarea
+                    value={brief}
+                    aria-label="Video brief"
+                    onChange={(e) => setBrief(e.target.value)}
+                    placeholder="Describe a video or paste a script…"
+                  />
+                  <div className="options">
+                    <select
+                      aria-label="Aspect ratio"
+                      value={ratio}
+                      onChange={(e) => setRatio(e.target.value)}
+                    >
+                      {["9:16", "16:9", "1:1"].map((x) => (
+                        <option key={x}>{x}</option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Duration"
+                      value={duration}
+                      onChange={(e) => setDuration(e.target.value)}
+                    >
+                      {["30s", "45s", "60s"].map((x) => (
+                        <option key={x}>{x}</option>
+                      ))}
+                    </select>
+                    <button
+                      aria-pressed={!!voice}
+                      title="Toggle Brian narration"
+                      onClick={() => setVoice(voice ? "" : "Brian")}
+                    >
+                      <AudioLines size={15} /> Voice
+                    </button>
+                    <button
+                      aria-pressed={captions}
+                      onClick={() => setCaptions(!captions)}
+                    >
+                      <Captions size={16} /> Captions
+                    </button>
+                  </div>
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      if (!brief.trim()) {
+                        setPanel("Templates");
+                        return;
+                      }
+                      setPreview(brief);
+                      setPanel("Draft");
+                    }}
+                  >
+                    Generate draft <ArrowRight size={17} />
+                  </button>
+                </div>
+                <Film />
+              </div>
+              <div className="work-heading">
+                <h2>Recent work</h2>
+                <button onClick={() => setPanel("Projects")}>
+                  All projects <ArrowUpRight size={16} />
+                </button>
+              </div>
+              <div className="shelf">
+                {clips.map((c) => (
+                  <button key={c.id} onClick={() => setPanel(c.title)}>
+                    <span
+                      className="poster"
+                      style={{
+                        backgroundImage: "url(/media/" + c.id + ".jpg)",
+                      }}
+                    >
+                      <Play size={18} fill="white" />
+                    </span>
+                    <span>
+                      <b>{c.title}</b>
+                      <time>{c.length}</time>
+                      <em>{c.type}</em>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}{" "}
         </section>
       </div>
       <dialog
@@ -375,6 +411,7 @@ export function Workspace({
                   className="row"
                   key={x}
                   onClick={() => {
+                    navigate("home");
                     setBrief(x);
                     setPanel("");
                   }}
@@ -397,15 +434,6 @@ export function Workspace({
                   <Play size={16} />
                 </button>
               ))}
-            </>
-          ) : panel === "Settings" ? (
-            <>
-              <p>
-                {user.displayName} · {user.email}
-              </p>
-              <div className="row">
-                Light / dark mode <Theme />
-              </div>
             </>
           ) : panel ? (
             <p>{panel} is planned for a future release.</p>

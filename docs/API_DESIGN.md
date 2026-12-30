@@ -144,7 +144,7 @@ Paths are relative to `/api/v1`. The success column names the schema in [openapi
 | `POST /auth/refresh` | Rotate refresh credentials | 200 Auth |
 | `POST /auth/logout` | Revoke current session and clear cookies | 204  |
 | `GET /me` | Read current profile | 200 User |
-| `PATCH /me` | Edit preferences | 200 User |
+| `PATCH /me` | Edit preferences. Require X-Profile-Id from GET /me and reject missing or mismatched IDs with 409 ACCOUNT_CHANGED. | 200 User |
 | `GET /dashboard` | Summarize recent work and approval queue | 200 Dashboard |
 | `GET /catalog` | List supported voices, styles, fonts and render capabilities | 200 Catalog |
 | `GET /usage` | Get own usage | 200 Usage |

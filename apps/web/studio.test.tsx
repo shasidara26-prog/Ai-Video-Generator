@@ -32,18 +32,37 @@ test("workspace preserves same-user drafts, clears on account switch, signs out 
     window.close();
   });
   let id = "Alice";
-  t.mock.method(globalThis, "fetch", async (url: string) => {
-    if (url.endsWith("/me"))
-      return Response.json({
-        id,
-        displayName: id,
-        email: id + "@example.com",
-        role: "creator",
-      });
-    if (url.endsWith("/csrf")) return Response.json({ csrfToken: "test" });
-    assert.ok(url.endsWith("/logout"));
-    return new Response(null, { status: 204 });
-  });
+  let reminders = false;
+  const delayed: { save?: Promise<Response>; session?: Promise<Response> } = {};
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") {
+        assert.ok(url.endsWith("/me"));
+        assert.equal(new Headers(init.headers).get("X-Profile-Id"), id);
+        assert.equal(new Headers(init.headers).get("X-CSRF-Token"), "test");
+        if (delayed.save) return delayed.save;
+        assert.deepEqual(JSON.parse(String(init.body)), {
+          emailReminders: true,
+        });
+        reminders = true;
+      }
+      if (url.endsWith("/me") && delayed.session) return delayed.session;
+      if (url.endsWith("/me"))
+        return Response.json({
+          id,
+          displayName: id,
+          email: id + "@example.com",
+          role: "creator",
+          zone: "UTC",
+          emailReminders: reminders,
+        });
+      if (url.endsWith("/csrf")) return Response.json({ csrfToken: "test" });
+      assert.ok(url.endsWith("/logout"));
+      return new Response(null, { status: 204 });
+    },
+  );
   const click = async (text: string) =>
     act(async () => {
       const button = Array.from(document.querySelectorAll("button")).find(
@@ -66,12 +85,58 @@ test("workspace preserves same-user drafts, clears on account switch, signs out 
   await click("Alice");
   await click("My profile");
   assert.match(document.body.textContent, /Alice@example.com/);
+  const toggle = () =>
+    act(async () =>
+      document.querySelector<HTMLButtonElement>("[role=switch]")!.click(),
+    );
+  await toggle();
+  await click("Cancel");
+  assert.equal(
+    document.querySelector("[role=switch]")?.getAttribute("aria-checked"),
+    "false",
+  );
+  await toggle();
+  await click("Save changes");
+  assert.match(document.body.textContent, /Changes saved/);
+  assert.ok(reminders);
+  assert.match(document.body.textContent, /Email delivery isn’t available yet/);
+  // A pending PATCH for Alice returns after Bob's session check has begun.
+  await click("Profile");
+  await toggle();
+  const save = Promise.withResolvers<Response>();
+  const check = Promise.withResolvers<Response>();
+  delayed.save = save.promise;
+  await click("Save changes");
+  delayed.session = check.promise;
   id = "Bob";
   await act(async () => {
     window.dispatchEvent(
       new window.StorageEvent("storage", { key: "forma-login" }),
     );
   });
+  const account = { role: "creator", zone: "UTC", emailReminders: false };
+  await act(async () =>
+    save.resolve(
+      Response.json({
+        ...account,
+        id: "Alice",
+        displayName: "Alice",
+        email: "Alice@example.com",
+      }),
+    ),
+  );
+  await act(async () =>
+    check.resolve(
+      Response.json({
+        ...account,
+        id,
+        displayName: id,
+        email: "Bob@example.com",
+      }),
+    ),
+  );
+  assert.match(document.body.textContent, /Bob@example.com/);
+  await click("Home");
   assert.equal(document.querySelector("textarea")?.value, "");
   assert.equal(document.querySelector("article"), null);
   assert.equal(document.querySelector(".popover"), null);

@@ -569,6 +569,15 @@
               "type": "string"
             },
             "required": true
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Current user ID from GET /me. A missing or mismatched ID returns 409."
           }
         ],
         "responses": {
@@ -9357,12 +9366,14 @@
       "accessCookie": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "access"
+        "name": "forma_access",
+        "description": "Local HTTP cookie. HTTPS uses __Host-forma_access."
       },
       "refreshCookie": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "refresh"
+        "name": "forma_refresh",
+        "description": "Local HTTP cookie. HTTPS uses __Host-forma_refresh."
       }
     },
     "responses": {

@@ -1,35 +1,47 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Workspace } from "./workspace";
 import { session, type User } from "../session";
 
 export default function Studio() {
   const [user, setUser] = useState<User | null>(null),
     [error, setError] = useState("");
+  const latest = useRef(0);
+  const lastSave = useRef<User | null>(null);
   useEffect(() => {
     let alive = true;
-    let latest = 0;
+
     async function load() {
-      const check = ++latest;
+      const check = ++latest.current;
+      const savedAtStart = lastSave.current;
       try {
         const current = await session();
-        if (!alive || check !== latest) return;
+        if (!alive || check !== latest.current) return;
         if (!current) {
           setUser(null);
           location.replace("/sign-in?expired");
           return;
         }
+        // An overlapping GET may have read the profile before PATCH committed.
+        // Recheck only that account. Never suppress a different account or logout.
+        if (
+          savedAtStart !== lastSave.current &&
+          current.id === lastSave.current?.id
+        ) {
+          void load();
+          return;
+        }
         setError("");
         setUser(current);
       } catch {
-        if (alive && check === latest)
+        if (alive && check === latest.current)
           setError("Unable to check your session. Reload to retry.");
       }
     }
     const other = (event: StorageEvent) => {
       if (event.key === "forma-login") void load();
       if (event.key === "forma-logout") {
-        latest++;
+        latest.current++;
         setUser(null);
         location.replace("/sign-in?signedout");
       }
@@ -53,5 +65,17 @@ export default function Studio() {
         {error || "Checking your session…"} <a href="/">Back to home</a>
       </main>
     );
-  return <Workspace key={user.id} user={user} sessionError={error} />;
+  return (
+    <Workspace
+      key={user.id}
+      onSaved={(updated) => {
+        lastSave.current = updated;
+        setUser((previous) =>
+          previous?.id === updated.id ? updated : previous,
+        );
+      }}
+      user={user}
+      sessionError={error}
+    />
+  );
 }

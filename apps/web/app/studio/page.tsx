@@ -10,8 +10,10 @@ export default function Studio() {
   const lastSave = useRef<User | null>(null);
   useEffect(() => {
     let alive = true;
+    let pending = 0;
 
     async function load() {
+      pending++;
       const check = ++latest.current;
       const savedAtStart = lastSave.current;
       try {
@@ -36,6 +38,8 @@ export default function Studio() {
       } catch {
         if (alive && check === latest.current)
           setError("Unable to check your session. Reload to retry.");
+      } finally {
+        pending--;
       }
     }
     const other = (event: StorageEvent) => {
@@ -47,13 +51,21 @@ export default function Studio() {
       }
     };
     void load();
-    const timer = setInterval(load, 5 * 60 * 1000);
+    // Check visible studios promptly without queuing polls behind a slow request.
+    const visible = () => {
+      if (!document.hidden) void load();
+    };
+    const timer = window.setInterval(() => {
+      if (!pending) visible();
+    }, 10_000);
+    document.addEventListener("visibilitychange", visible);
     window.addEventListener("pageshow", load);
     window.addEventListener("storage", other);
     window.addEventListener("focus", load);
     return () => {
       alive = false;
-      clearInterval(timer);
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", visible);
       window.removeEventListener("pageshow", load);
       window.removeEventListener("storage", other);
       window.removeEventListener("focus", load);

@@ -123,8 +123,7 @@ export function Team({ id, demo }: { id: string; demo: boolean }) {
     });
   }
   return (
-    <div className="profile-page team-page">
-      <h1>Team</h1>
+    <div>
       <p>Invite creators to Forma. Each creator gets a private studio.</p>
       <form onSubmit={submit}>
         <div className="profile-intro">

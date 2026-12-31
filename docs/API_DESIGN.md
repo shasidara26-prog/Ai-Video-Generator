@@ -257,9 +257,9 @@ Paths are relative to `/api/v1`. The success column names the schema in [openapi
 | `GET /invitations` | List pending creator invitations, newest ID first. All three invitation routes require the current admin’s X-Profile-Id | 200 InvitePage |
 | `POST /invitations` | Issue a single-use 24-hour creator invitation via the private local mailbox. Reuse Idempotency-Key when retrying the same submission. HTTP 409 DELIVERY_IN_PROGRESS means retry after delivery. INVITATION_PENDING means another invitation already exists for the address. | 201 Invite |
 | `DELETE /invitations/{id}` | Revoke pending creator invitation | 204  |
-| `GET /admin/users` | List accounts without private content | 200 UserPage |
-| `POST /admin/users/{id}/status` | Disable or re-enable a member | 200 User |
-| `POST /admin/users/{id}/revoke-sessions` | End all member sessions | 204  |
+| `GET /admin/users` | List name, email, ID, role and status only. All member routes require the current admin’s X-Profile-Id | 200 UserPage |
+| `POST /admin/users/{id}/status` | Disable or re-enable a creator with a reason (at least 5 characters after trimming, at most 300 before trimming). Include Idempotency-Key. Replays return current member state without repeating the action | 200 Member |
+| `POST /admin/users/{id}/revoke-sessions` | End all active creator sessions and invalidate reset links. Include Idempotency-Key | 204  |
 | `GET /admin/jobs` | Inspect redacted operational failures | 200 AdminJobPage |
 | `GET /admin/queues` | Inspect worker backlog | 200 QueuePage |
 | `GET /admin/usage` | Inspect combined cost and storage | 200 Usage |

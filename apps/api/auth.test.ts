@@ -8,6 +8,8 @@ import {
   prepareIdentity,
   randomToken,
   User,
+  Workspace,
+  MemberAction,
   Invitation,
   OneTimeToken,
   digest,
@@ -477,7 +479,177 @@ test("auth and account recovery", { timeout: 30000 }, async (t) => {
   assert.equal((await request("invitations", undefined, headers)).status, 403);
   assert.equal((await create("denied@example.com")).status, 403);
   assert.equal((await request(revoke, undefined, headers)).status, 403);
+  const creatorJar = { ...jar };
+  const creator = await (await request("me")).json();
+  const users = "admin/users";
+  const status = users + "/" + creator.id + "/status";
+  const endSessions = users + "/" + creator.id + "/revoke-sessions";
+  const disable = { status: "disabled", reason: "Access under review" };
+  const enable = { status: "active", reason: "Approved" };
+  const adminAction = () => ({ ...headers, "idempotency-key": randomToken() });
+  assert.equal((await request(users, undefined, headers)).status, 403);
+  assert.equal((await request(status, disable, adminAction())).status, 403);
   jar = primary;
+  assert.equal((await request(users)).status, 409);
+  const directory = await (
+    await request(users + "?limit=1", undefined, headers)
+  ).json();
+  assert.equal(directory.items.length, 1);
+  assert.deepEqual(Object.keys(directory.items[0]).sort(), [
+    "displayName",
+    "email",
+    "id",
+    "role",
+    "status",
+  ]);
+  assert.equal(
+    (
+      await (
+        await request(
+          users + "?cursor=" + directory.nextCursor,
+          undefined,
+          headers,
+        )
+      ).json()
+    ).items.length,
+    1,
+  );
+  assert.equal(
+    (
+      await request(
+        users + "/" + profile.id + "/status",
+        disable,
+        adminAction(),
+      )
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await request(status, disable, {
+        ...adminAction(),
+        "x-csrf-token": "wrong",
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (await request(status, { ...disable, reason: " " }, adminAction())).status,
+    400,
+  );
+  assert.equal(
+    (await request(status, { ...disable, role: "admin" }, adminAction()))
+      .status,
+    400,
+  );
+  for (const reason of [
+    "x",
+    "  abcd  ",
+    "x".repeat(301),
+    "x".repeat(300) + " ",
+  ]) {
+    assert.equal(
+      (await request(status, { ...disable, reason }, adminAction())).status,
+      400,
+    );
+  }
+  const resetMessage = new Promise<string>((resolve) => {
+    deliver = resolve;
+  });
+  assert.equal((await request(forgot, { email: other })).status, 204);
+  const resetBeforeRevocation = { token: (await resetMessage).split("#")[1] };
+  assert.equal((await check(resetBeforeRevocation)).status, 204);
+  const onceKey = adminAction();
+  const attempts = await Promise.all([
+    request(endSessions.toUpperCase(), {}, onceKey),
+    request(endSessions, {}, onceKey),
+  ]);
+  assert.deepEqual(
+    attempts.map((r) => r.status),
+    [204, 204],
+  );
+  assert.equal(await MemberAction.countDocuments({ target: creator.id }), 1);
+  assert.equal((await check(resetBeforeRevocation)).status, 410);
+  assert.equal(
+    (
+      await request(reset, {
+        ...resetBeforeRevocation,
+        password: randomToken(),
+      })
+    ).status,
+    410,
+  );
+  assert.equal((await request(status, disable, onceKey)).status, 409);
+  jar = creatorJar;
+  assert.equal((await request("me")).status, 401);
+  assert.equal((await request("auth/refresh", {})).status, 401);
+  assert.equal(
+    (await request("auth/login", { email: other, password })).status,
+    200,
+  );
+  const afterRevoke = { ...jar };
+  jar = primary;
+  assert.equal((await request(endSessions, {}, onceKey)).status, 204);
+  jar = afterRevoke;
+  assert.equal((await request("me")).status, 200);
+  jar = primary;
+  // Race two independent admins, reverse the winner's change using the
+  // other admin, then retry the original request without repeating it.
+  jar = {};
+  await request("auth/csrf");
+  const secondAdmin = await request("auth/register", {
+    token: await invite("admin-two@example.com", "admin"),
+    password: randomToken(),
+    displayName: "Second admin",
+  });
+  assert.equal(secondAdmin.status, 200);
+  const adminTwo = {
+    "x-profile-id": (await secondAdmin.json()).user.id,
+    cookie: Object.values(jar).join("; "),
+    "x-csrf-token": jar.forma_csrf.split("=")[1],
+    "idempotency-key": randomToken(),
+  };
+  jar = primary;
+  const actors = [adminAction(), adminTwo];
+  const competingStatus = await Promise.all(
+    actors.map((actor) => request(status, disable, actor)),
+  );
+  assert.deepEqual(competingStatus.map((r) => r.status).sort(), [200, 409]);
+  const index = competingStatus.findIndex((r) => r.ok);
+  assert.equal((await competingStatus[index].json()).status, "disabled");
+  assert.equal(
+    (await competingStatus[1 - index].json()).error.code,
+    "STATUS_CHANGED",
+  );
+  assert.ok(
+    await Workspace.exists({ ownerId: creator.id, state: "suspended" }),
+  );
+  jar = afterRevoke;
+  assert.equal((await request("me")).status, 401);
+  assert.equal(
+    (await request("auth/login", { email: other, password })).status,
+    401,
+  );
+  jar = primary;
+  const reverse = { ...actors[1 - index], "idempotency-key": randomToken() };
+  assert.equal(
+    (await request(status, { ...enable, reason: "a".repeat(300) }, reverse))
+      .status,
+    200,
+  );
+  const replay = await request(status, disable, actors[index]);
+  assert.equal(replay.status, 200);
+  assert.equal((await replay.json()).status, "active");
+  assert.equal(await MemberAction.countDocuments({ target: creator.id }), 3);
+  assert.ok(await Workspace.exists({ ownerId: creator.id, state: "active" }));
+  jar = afterRevoke;
+  assert.equal((await request("me")).status, 401);
+  assert.equal(
+    (await request("auth/login", { email: other, password })).status,
+    200,
+  );
+  jar = primary;
+
   assert.deepEqual(
     (await (await request("invitations", undefined, headers)).json()).items,
     [],

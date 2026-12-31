@@ -388,3 +388,77 @@ test("Team validates corrected emails, retries a lost response and permits reinv
   assert.equal(keys.length, 3);
   assert.notEqual(keys[1], keys[2]);
 });
+
+test("Members rejects invalid reasons and shows current access after a lost response and reversal", async (t) => {
+  const { window } = new JSDOM('<div id="root"></div>', {
+    url: "http://localhost/studio#members",
+  });
+  Object.assign(globalThis, {
+    window,
+    document: window.document,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const { createRoot } = await import("react-dom/client");
+  const { Members } = await import("./app/studio/members");
+  const root = createRoot(document.querySelector("#root")!);
+  t.after(async () => {
+    await act(async () => root.unmount());
+    window.close();
+  });
+  const member = {
+    id: "creator",
+    email: "one@example.com",
+    displayName: "Lee",
+    role: "creator",
+    status: "active",
+  };
+  const keys: string[] = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/csrf")) return Response.json({ csrfToken: "test" });
+      if (init?.method !== "POST")
+        return Response.json({
+          items: [member, { ...member, id: "two", email: "two@example.com" }],
+        });
+      keys.push(new Headers(init.headers).get("Idempotency-Key")!);
+      if (keys.length === 1) throw new TypeError("Lost response");
+      return Response.json(member);
+    },
+  );
+  await act(async () => root.render(<Members id="admin" demo={false} />));
+  const button = (label: string) =>
+    document.querySelector<HTMLButtonElement>(
+      'button[aria-label="' + label + '"]',
+    )!;
+  assert.ok(button("Disable Lee (two@example.com)"));
+  await act(async () => button("Disable Lee (one@example.com)").click());
+  const input = document.querySelector<HTMLInputElement>("#member-reason")!;
+  const fill = (value: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        "value",
+      )!.set!.call(input, value);
+      input.dispatchEvent(new window.Event("input", { bubbles: true }));
+    });
+  const confirm = button("Confirm Disable for Lee");
+  for (const value of ["x", "  abcd  ", "x".repeat(301)]) {
+    await fill(value);
+    assert.ok(confirm.disabled);
+    await act(async () => input.form!.requestSubmit());
+    assert.equal(keys.length, 0);
+  }
+  assert.match(document.body.textContent, /301\/300/);
+  await fill("valid");
+  await act(async () => confirm.click());
+  assert.match(document.body.textContent, /Couldn’t confirm/);
+  await act(async () => confirm.click());
+  assert.equal(keys.length, 2);
+  assert.ok(keys[0]);
+  assert.equal(keys[0], keys[1]);
+  assert.match(document.body.textContent, /Lee is currently active/);
+  assert.ok(button("Disable Lee (one@example.com)"));
+  assert.equal(document.querySelector("[role=alert]"), null);
+});

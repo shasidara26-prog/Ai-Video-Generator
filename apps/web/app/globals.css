@@ -1292,3 +1292,106 @@ button:disabled {
     align-items: stretch;
   }
 }
+.members .invite-heading {
+  margin: 0 0 6px;
+  padding: 0;
+  border: none;
+}
+.members > p {
+  margin-bottom: 15px;
+}
+.members [role="status"] {
+  color: var(--link);
+}
+.member {
+  border-bottom: 1px solid var(--line);
+  padding: 20px 0;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+}
+.member-line,
+.member-name,
+.member-tags,
+.member-actions,
+.member-actions button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.member-line,
+.member-actions {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.member-name {
+  min-width: 0;
+}
+.member-name > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  background: var(--panel);
+  color: var(--link);
+  font-weight: 600;
+}
+.member-tags {
+  font-size: 13px;
+  color: var(--muted);
+  gap: 6px;
+}
+.member-tags span {
+  margin-left: 6px;
+  padding: 5px 10px;
+  background: var(--panel);
+  border-radius: 20px;
+}
+.member-tags span[data-active="true"] {
+  background: #10856019;
+  color: #087047;
+}
+.night .member-tags span[data-active="true"] {
+  color: #78e3b8;
+}
+.member-actions {
+  justify-content: flex-end;
+  margin-top: 12px;
+  color: var(--link);
+  font-size: 14px;
+}
+.member-actions button:not(.primary) {
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  padding: 9px 12px;
+  color: var(--ink);
+}
+.member-actions button:hover:not(.primary) {
+  background: var(--panel);
+}
+.member-actions .primary {
+  padding: 10px 20px;
+}
+.member form {
+  margin: 15px 0 0;
+}
+.member form p {
+  margin-top: 6px;
+}
+.members .reason-feedback {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.reason-feedback span:last-child {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.members input[aria-invalid="true"] + .reason-feedback {
+  color: #b82a38;
+}
+.night .members input[aria-invalid="true"] + .reason-feedback {
+  color: #ffabab;
+}

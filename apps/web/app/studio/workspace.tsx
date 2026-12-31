@@ -25,6 +25,7 @@ import {
 import { Theme, Logo } from "../ui";
 import { post, type User } from "../session";
 import { Security } from "./security";
+import { Members } from "./members";
 import { Team } from "./team";
 import { Profile } from "./profile";
 import { Film } from "./film";
@@ -69,7 +70,7 @@ export function Workspace({
       setSettings(
         tab === "profile" ||
           tab === "security" ||
-          (tab === "team" && user.role === "admin")
+          ((tab === "team" || tab === "members") && user.role === "admin")
           ? tab
           : "",
       );
@@ -79,8 +80,12 @@ export function Workspace({
     return () => window.removeEventListener("hashchange", sync);
   }, [user.role]);
   const activePage =
-    settings === "team" ? "Team" : settings ? "Settings" : "Home";
-  function navigate(tab: "team" | "profile" | "security" | "home") {
+    settings === "team" || settings === "members"
+      ? "Team"
+      : settings
+        ? "Settings"
+        : "Home";
+  function navigate(tab: "members" | "team" | "profile" | "security" | "home") {
     setSettings(tab === "home" ? "" : tab);
     setMenu("");
     setDrawer(false);
@@ -274,8 +279,29 @@ export function Workspace({
           {(error || sessionError) && (
             <p role="alert">{error || sessionError}</p>
           )}
-          {settings === "team" && user.role === "admin" ? (
-            <Team id={user.id} demo={demo} />
+          {activePage === "Team" && user.role === "admin" ? (
+            <div className="profile-page team-page">
+              <h1>Team</h1>
+              <div className="profile-tabs">
+                <button
+                  aria-current={settings === "team" ? "page" : undefined}
+                  onClick={() => navigate("team")}
+                >
+                  Invitations
+                </button>
+                <button
+                  aria-current={settings === "members" ? "page" : undefined}
+                  onClick={() => navigate("members")}
+                >
+                  Members
+                </button>
+              </div>
+              {settings === "members" ? (
+                <Members id={user.id} demo={demo} />
+              ) : (
+                <Team id={user.id} demo={demo} />
+              )}
+            </div>
           ) : settings ? (
             <div className="profile-page">
               <h1>Settings</h1>

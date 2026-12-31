@@ -66,6 +66,7 @@ This diagram highlights the main reads and writes. The collection dictionary bel
 |---|---|---|
 | users | emailNormalized S, displayName S, passwordHash S, role Key, status Key, zone S, emailReminders B, sessionEpoch I, disabledAt? D | U(emailNormalized), (status, -createdAt). Argon2id hash excluded from ordinary reads. |
 | workspaces | ownerId ID, state active or suspended, defaultBrandId? ID, storageBytes L | U(ownerId). No public workspace switching. |
+| memberactions (local pilot) | actor ID, target ID, action S, reason? S, requestId S, fingerprint S, status S, timestamps | U(requestId). Private history and retry receipts written in the same transaction as creator state and session changes. |
 | invitereceipts (local pilot) | requestId S, emailNormalized S, invitationId ID, expiresAt D | U(requestId), TTL(expiresAt). Replays the creation receipt for an active, delivered invitation without storing the private link. |
 | invitations | emailNormalized S, invitedBy ID, tokenDigest S, state Key, expiresAt D, acceptedAt? D, purgeAt? D | U(tokenDigest), U(emailNormalized) P pending, TTL(purgeAt). Expire stale pending invite on reissue. The pilot hides rows marked delivering until mailbox delivery succeeds, deletes on acceptance or revocation, and applies TTL to expiresAt. |
 | sessions | userId ID, familyId Key, refreshDigest S, epoch I, state active, rotated or revoked, replacedBy? ID, expiresAt D, revokedAt? D, purgeAt D | U(refreshDigest), (userId, state), (familyId), TTL(purgeAt). Keep rotated history through reuse detection. |

@@ -32,9 +32,17 @@ export function createApp(
       ),
     );
   else
-    app.use(["/api/v1/auth", "/api/v1/me"], (_req, res) => {
-      res.status(503).json({ error: { code: "AUTH_UNAVAILABLE" } });
-    });
+    app.use(
+      [
+        "/api/v1/auth",
+        "/api/v1/me",
+        "/api/v1/admin/users",
+        "/api/v1/invitations",
+      ],
+      (_req, res) => {
+        res.status(503).json({ error: { code: "AUTH_UNAVAILABLE" } });
+      },
+    );
   app.use((_req, res) => {
     res
       .status(404)

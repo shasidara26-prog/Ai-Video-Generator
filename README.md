@@ -60,6 +60,12 @@ Sign in as an administrator and open [Team](http://127.0.0.1:3000/studio#team). 
 
 Try the [Team preview](http://127.0.0.1:3000/studio-preview#team) without creating database records or files.
 
+### Member access
+
+Open [Team → Members](http://127.0.0.1:3000/studio#members) as an administrator. Roles are read-only. Only creator accounts can be changed. Confirm **Sign out everywhere** to revoke sessions and password reset links. Disabling a creator also suspends their workspace. Re-enabling restores access with a fresh sign-in. Status changes require a 5–300 character reason recorded in the private administration history. Server access ends immediately after revocation. Visible studio tabs check sessions every 10 seconds and recheck on return. Avoid including credentials or sensitive details.
+
+The [Members preview](http://127.0.0.1:3000/studio-preview#members) uses sample accounts and makes no administrative requests.
+
 ### Local password recovery
 
 Open [Forgot password](http://127.0.0.1:3000/forgot-password) and enter an existing local test account’s email. The response is identical for unknown and disabled accounts. In development with loopback HTTP and local MongoDB, open the newest matching file in `.local/reset-mail/`. No email is sent. Anyone with access to the file can use the link, so keep it private. The local API removes expired messages on startup and once a minute while running. Production recovery requests return 503 until a mail provider is configured.

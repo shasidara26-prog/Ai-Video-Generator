@@ -86,9 +86,26 @@ export const InviteReceipt = model(
     expiresAt,
   }),
 );
+// Private administration audit and retry receipts. Never expose reasons in member lists.
+export const MemberAction = model(
+  "MemberAction",
+  new Schema(
+    {
+      actor: { type: Schema.Types.ObjectId, required: true },
+      target: { type: Schema.Types.ObjectId, required: true },
+      action: required,
+      reason: String,
+      requestId: { ...required, unique: true },
+      fingerprint: required,
+      status: required,
+    },
+    { timestamps: true },
+  ),
+);
 export async function prepareIdentity() {
   await Promise.all([
     User.init(),
+    MemberAction.init(),
     Invitation.init(),
     InviteReceipt.init(),
     Workspace.init(),

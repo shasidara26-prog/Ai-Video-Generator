@@ -1,3 +1,4 @@
+import { memberRoutes } from "./members.ts";
 import { invitationRoutes, type InviteDelivery } from "./invitations.ts";
 import { resetLifetime } from "./reset-mail.ts";
 import {
@@ -350,20 +351,17 @@ export function authRouter(
       }));
     return session && account(session.userId, session.epoch);
   }
-  router.use(
-    "/invitations",
-    async (req, res, next) => {
-      const current = await currentAccount(req);
-      if (!current) return invalid(res);
-      if (current.user.role !== "admin")
-        return fail(res, 403, "ADMIN_REQUIRED");
-      if (req.get("X-Profile-Id") !== current.user.id)
-        return fail(res, 409, "ACCOUNT_CHANGED");
-      res.locals.adminId = current.user.id;
-      next();
-    },
-    invitationRoutes(origin, deliverInvite),
-  );
+  router.use(["/invitations", "/admin/users"], async (req, res, next) => {
+    const current = await currentAccount(req);
+    if (!current) return invalid(res);
+    if (current.user.role !== "admin") return fail(res, 403, "ADMIN_REQUIRED");
+    if (req.get("X-Profile-Id") !== current.user.id)
+      return fail(res, 409, "ACCOUNT_CHANGED");
+    res.locals.adminId = current.user.id;
+    next();
+  });
+  router.use("/invitations", invitationRoutes(origin, deliverInvite));
+  router.use("/admin/users", memberRoutes());
   router.get("/me", async (req, res) => {
     const current = await currentAccount(req);
     if (!current) return invalid(res);

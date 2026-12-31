@@ -6619,6 +6619,14 @@
               "default": 25
             },
             "required": false
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6669,7 +6677,7 @@
           "Administration"
         ],
         "operationId": "changeStatus",
-        "summary": "Disable or re-enable a member",
+        "summary": "Disable or re-enable a creator",
         "parameters": [
           {
             "name": "id",
@@ -6691,18 +6699,27 @@
             "name": "Idempotency-Key",
             "in": "header",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]{1,128}$"
             },
             "required": true
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Disable or re-enable a member",
+            "description": "Current member state. An idempotent retry reads the latest status without repeating the original action.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/User"
+                  "$ref": "#/components/schemas/Member"
                 }
               }
             }
@@ -6751,7 +6768,11 @@
                     ]
                   },
                   "reason": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 300,
+                    "pattern": "\\S",
+                    "description": "At least five characters after trimming. Maximum 300 characters before trimming."
                   }
                 },
                 "additionalProperties": false,
@@ -6771,7 +6792,7 @@
           "Administration"
         ],
         "operationId": "revokeSessions",
-        "summary": "End all member sessions",
+        "summary": "End all active creator sessions and invalidate reset links",
         "parameters": [
           {
             "name": "id",
@@ -6793,9 +6814,18 @@
             "name": "Idempotency-Key",
             "in": "header",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]{1,128}$"
             },
             "required": true
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -9520,7 +9550,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/User"
+              "$ref": "#/components/schemas/Member"
             }
           },
           "nextCursor": {
@@ -9584,6 +9614,42 @@
         "additionalProperties": false,
         "required": [
           "items"
+        ]
+      },
+      "Member": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "email": {
+            "$ref": "#/components/schemas/Email"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "creator"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "email",
+          "displayName",
+          "role",
+          "status"
         ]
       }
     },

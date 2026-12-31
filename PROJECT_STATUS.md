@@ -1,6 +1,6 @@
 # AI Video Generator — project status and handoff
 
-**Start here when continuing work in another editor or AI session.** The signed-in studio uses the approved Screening Room dashboard. F22 Forgot and reset password is on develop. F23 admin invitation management is approved for develop. The video planner still runs separately on the command line. No release has been deployed as part of this work.
+**Start here when continuing work in another editor or AI session.** The signed-in studio uses the approved Screening Room dashboard. Phase 1 dashboard and account management (F17–F24) are implemented for the local pilot. F24 is approved for develop. Phase 2 has not started. The video planner still runs separately on the command line. No release has been deployed as part of this work.
 
 **Feature workflow** — Verify each feature, update this handoff and commit separately after user approval. Push approved work to develop.
 
@@ -11,7 +11,7 @@
 | Area | Current behavior | Code to start with |
 | --- | --- | --- |
 | Homepage | Next.js and Tailwind serve a white homepage with a looping muted reel, expanded player and sample gallery. Forma is a placeholder name. | [Homepage](apps/web/app/page.tsx) |
-| Identity | Admin creator invitations with local delivery, registration with an owner workspace, Argon2id passwords, login, rotating JWT cookies, logout and authenticated profile updates, password changes and local reset links. | [Routes](apps/api/auth.ts) · [Models](apps/api/identity.ts) · [Setup](README.md#local-sign-in) |
+| Identity | Admin-managed creator access, local creator invitations, registration with an owner workspace, Argon2id passwords, login, rotating JWT cookies, logout and authenticated profile updates, password changes and local reset links. | [Routes](apps/api/auth.ts) · [Models](apps/api/identity.ts) · [Setup](README.md#local-sign-in) |
 | Studio | Screening Room supports previewing a brief, animated artwork, sample playback, navigation, profile and sign-out. No project data is saved yet. Light and dark themes cover home, access, studio and diagnostics. | [Studio](apps/web/app/studio/page.tsx) · [Forms](apps/web/app/auth-form.tsx) |
 | API and diagnostics | Express exposes `GET /api/v1/health`. The Next.js proxy serves the same path. `/status` shows the API and MongoDB state using TanStack Query and Redux Toolkit. Disabled MongoDB is expected in lightweight mode. | [API](apps/api/app.ts) · [Status](apps/web/app/status/page.tsx) |
 | Local services | Optional Mongoose connection, single-node MongoDB replica set and Redis configuration. The BullMQ worker only answers diagnostic pings. | [Compose](compose.yaml) · [Worker](apps/worker/main.ts) · [Configuration](packages/runtime/index.ts) |
@@ -19,7 +19,7 @@
 | Narration | Approved CLI drafts can request ElevenLabs MP3s, character timings and cue frames. Files and validated cache entries stay under ignored `outputs/`. | [Narration instructions](README.md#live-generation) |
 | Rendering | Solar and Excel use separate sample renderers. The sample MP4s demonstrate the visual target. | [Solar](samples/solar/reel.py) · [Excel](samples/vba-test/render.py) |
 
-**Still planned** — Member role controls, production reset email, saved projects and revisions, the web editor, API generation jobs, Socket.IO progress, a shared Remotion preview and export renderer, media checks, private R2 storage, Instagram connection, publishing, calendar and recurring jobs. The API and database documents describe the target. Check the implementation table before assuming an endpoint exists.
+**Still planned** — Production email delivery, saved projects and revisions, the web editor, API generation jobs, Socket.IO progress, a shared Remotion preview and export renderer, media checks, private R2 storage, Instagram connection, publishing, calendar and recurring jobs. The API and database documents describe the target. Check the implementation table before assuming an endpoint exists.
 
 **Pilot scope** — Internal team, English educational videos, portrait 9:16, 30/45/60 seconds. Keep other video types possible. Domain purchase, final branding, pricing and subscriptions are deferred.
 
@@ -32,7 +32,22 @@
 
 ## Next proposed work
 
-Next build F24 member and role controls. See the [local recovery instructions](README.md#local-password-recovery) for F22.
+Review the Phase 1 pilot before starting Phase 2. The feature history below records earlier milestones and the checks performed as each feature was added.
+
+## Phase 1 review
+
+| Feature | Completed for the local pilot | Deferred or limited |
+| --- | --- | --- |
+| F17–F19 Dashboard | Responsive Screening Room, theme toggle, animated preview, brief controls and sample playback | Recent work is sample content. Generate draft previews the brief locally. |
+| F20 My Profile | Save display name, time zone and reminder preference in MongoDB | Reminder delivery is pending. Email and role are read-only. |
+| F21 Change password | Verify current password, validate the replacement and revoke sessions on all devices | No outstanding pilot item identified. |
+| F22 Recovery | Single-use reset links, account isolation, expiry and local mailbox cleanup | [Local delivery](README.md#local-password-recovery) only. |
+| F23 Invitations | Admin creation, listing, revocation and single-use registration with a private workspace | Local mailbox only. Interrupted delivery may reserve an address until expiry. |
+| F24 Member access | Admin-only directory, suspend and restore creator access, revoke sessions and record changes | Admin provisioning stays in the CLI. Visible tabs check every 10 seconds. |
+
+**Before production** — Configure email delivery and recovery from interrupted jobs. Coordinate throttling and delivery ordering before scaling to multiple API instances. Shared workspaces are outside the pilot scope.
+
+## Phase 2 proposal
 
 For Phase 2, add an authenticated workspace-scoped project API and connect the studio brief. Verify that two accounts cannot read or change each other's drafts. Reconcile the [API contract](docs/openapi.json) and [identity design](docs/DB_DESIGN.md#identity-and-workspace-controls) with the local pilot. Each user owns one workspace, redemption consumes the invitation, and each session family stores the current refresh digest plus its predecessor for race detection. Invitation preview uses POST /api/v1/auth/invitation. Shared memberships, production email and deployment remain open.
 
@@ -122,3 +137,17 @@ The person or AI preparing the push updates this file as part of the change. Ref
 - Team retains the retry key for an unchanged submission in the mounted form. Expired rows disappear at expiry or on focus. Both the browser and API use packages/runtime/email.ts for validation. Correcting an invalid address clears the error immediately.
 - Passed pnpm check, pnpm test (20 backend and planner tests plus 4 React tests), isolated MongoDB authentication integration, pnpm build and whitespace checks. Added overlapping successful and failed delivery tests, simultaneous email requests and a lost-response retry test. Chrome verified invalid email feedback, expiry and reinviting with a simulated 24-hour advance in the desktop and 320px dark preview. No live invitations were created.
 - F23 approved for develop. Next implement F24 member administration. A process interruption during local delivery can leave a reservation until its 24-hour expiry. Production delivery and recovery of interrupted jobs remain pending.
+
+### 2026-12-31 · F24 member access · local on develop
+
+- Confirmed F23 commit `27a3dc2` on origin/develop. [Members](http://127.0.0.1:3000/studio#members) lists roles and account status, with creator-only disable, re-enable and sign-out controls. The [preview](http://127.0.0.1:3000/studio-preview#members) uses sample data. See apps/api/members.ts and apps/web/app/studio/members.tsx.
+- Every management request checks administrator identity. Changes are transactional and include a retry receipt and private record. Disabling suspends the workspace. Access changes invalidate sessions and reset links. Re-enabling requires a fresh login. Roles are read-only, with admin provisioning still handled by CLI. No project content is exposed.
+- Passed pnpm check, pnpm test (24 tests), pnpm test:auth, pnpm build and git diff --check. Chrome verified the preview in desktop light and 320px dark mode. Two isolated browser contexts with disposable MongoDB accounts verified creator restrictions, admin session revocation, disablement, persistence on reload and reactivation. No live accounts changed.
+- Next review F24 and obtain approval before committing. Future publishing jobs must honor workspace suspension. Phase 2 starts with workspace-scoped project storage after Phase 1 sign-off.
+
+### 2026-12-31 · F24 member access review fixes · local on develop
+
+- Status retries read the current member without repeating the action. The UI shows the returned status, including reversals by a second admin. Dedicated status and revoke routes select the operation explicitly. Remote revocation blocks API access immediately. Visible studio tabs check every 10 seconds and recheck on return. Background throttling or network failure can delay the redirect.
+- Shared validation in packages/runtime/member-reason.ts requires at least five characters after trimming and at most 300 before trimming. Preview and signed-in forms show a counter and reject oversized paste. Accessible action labels identify the creator.
+- Passed pnpm check, 25 automated tests, isolated MongoDB integration, pnpm build and git diff --check. Covered competing admins, reversal and replay, mixed-case routes, reset link invalidation, reason boundaries, lost responses and current status feedback. Chrome verified desktop and mobile-width validation, dark mode, accessible names and automatic redirection in about 7.9 seconds with two disposable accounts. No existing accounts were modified.
+- F24 approved for develop. Next review the Phase 1 local pilot before starting project persistence. No production release or Phase 2 implementation is included.

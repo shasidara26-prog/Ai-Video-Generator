@@ -159,3 +159,40 @@ async function withAccount<T>(id: string, submit: () => Promise<T>) {
     return submit();
   }
 }
+
+export type Member = Pick<User, "id" | "displayName" | "email" | "role"> & {
+  status: "active" | "disabled";
+};
+export function listMembers(
+  id: string,
+  cursor = "",
+): Promise<{ items: Member[]; nextCursor?: string }> {
+  return withAccount(id, async () =>
+    data(
+      await fetch(
+        base +
+          "/admin/users" +
+          (cursor ? "?cursor=" + encodeURIComponent(cursor) : ""),
+        { cache: "no-store", headers: { "X-Profile-Id": id } },
+      ),
+    ),
+  );
+}
+export type MemberAction = "revoke-sessions" | Member["status"];
+export function manageMember(
+  id: string,
+  target: string,
+  action: MemberAction,
+  reason: string,
+  key: string,
+) {
+  const revoke = action === "revoke-sessions";
+  return accountWrite(
+    "/admin/users/" +
+      encodeURIComponent(target) +
+      (revoke ? "/revoke-sessions" : "/status"),
+    id,
+    revoke ? {} : { status: action, reason },
+    key,
+  );
+}

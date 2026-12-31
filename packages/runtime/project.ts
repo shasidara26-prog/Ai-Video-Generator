@@ -41,3 +41,26 @@ export const projectInput = z.strictObject({
   }),
 });
 export type ProjectInput = z.infer<typeof projectInput>;
+
+export const projectFilters = z.strictObject({
+  q: z
+    .string()
+    .trim()
+    .max(limits.title)
+    .regex(/^[^\0]*$/)
+    .default(""),
+  format: z.enum(ratios).optional(),
+  sort: z.enum(["updated", "oldest", "title"]).default("updated"),
+  state: z.literal("draft").optional(),
+});
+export type ProjectFilters = z.infer<typeof projectFilters>;
+export type LibraryItem = {
+  id: string;
+  title: string;
+  revision: number;
+  state: "draft";
+  updatedAt: string;
+  aspectRatio: ProjectInput["brief"]["settings"]["aspectRatio"];
+  targetSeconds: ProjectInput["brief"]["settings"]["targetSeconds"];
+};
+export type ProjectPage = { items: LibraryItem[]; nextCursor?: string };

@@ -1,8 +1,10 @@
 # API design · Internal MVP
 
-**v1 · Proposed contract.** [OpenAPI 3.0.3](openapi.json) defines the request bodies, parameters, authorization scopes and responses. [Database design](DB_DESIGN.md) defines persistence. [Release coverage](#6-release-coverage) maps each PRD acceptance test. The running CLI and Python samples remain local tools. These HTTP routes and socket handlers are planned.
+**v1 · Target contract, partly implemented.** [OpenAPI 3.0.3](openapi.json) defines the request bodies, parameters, authorization scopes and responses. [Database design](DB_DESIGN.md) defines persistence. [Release coverage](#6-release-coverage) maps each PRD acceptance test. The running CLI and Python samples remain local tools. Health, identity, creator invitations, member access, and project creation and listing are implemented for the local pilot. The remaining HTTP routes and all socket handlers are planned.
 
 **Start here** — The browser calls our Express API at `/api/v1`. It never calls Gemini, ElevenLabs or the publishing API with application credentials. Socket.IO delivers updates. HTTP reads provide durable results. The only browser access to private R2 objects uses scoped, expiring links.
+
+**F26 Project Library** — Signed-in creators and admins send their current account ID in `X-Profile-Id` to `GET /api/v1/projects`. The server derives the workspace from the session. Optional parameters include literal case-insensitive title search `q`, `state=draft`, `format` (9:16, 16:9 or 1:1), `sort` (updated, oldest or title), and `limit` (1–100, default 25). The library requests six drafts at a time. Pass the returned `nextCursor` as `cursor` with the same filters and sort. An absent cursor in the response means the last page. Each item contains ID, title, revision, draft state, update time, aspect ratio and target seconds. Brief text and sources stay private to the full revision. An invalid cursor returns 400 and an account mismatch returns 409.
 
 ## 1. A creator's first Reel
 

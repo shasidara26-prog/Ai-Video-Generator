@@ -37,7 +37,7 @@ pnpm dev:all
 
 In a second terminal run `pnpm smoke:queue` to send a diagnostic ping and verify a worker reply. Check that the status page reports MongoDB connected. Stop the apps with Ctrl+C and run `pnpm infra:down` to stop services while preserving volumes. A configured but unreachable database prevents API startup. Redis is only required for worker commands.
 
-`pnpm check` checks both TypeScript projects and lint rules. `pnpm test` includes a temporary loopback HTTP server. `pnpm build` builds the web app for production. The API and worker run TypeScript directly with Node. The scaffold makes no AI calls. Project persistence, video queues and publishing remain future work.
+`pnpm check` checks both TypeScript projects and lint rules. `pnpm test` includes a temporary loopback HTTP server. `pnpm build` builds the web app for production. The API and worker run TypeScript directly with Node. The web app and API make no AI calls. Signed-in users can create private project drafts and browse them in the library. Editing, video queues and publishing remain future work.
 
 ## Local sign-in
 

@@ -528,7 +528,7 @@ test("lost project response survives account change and remount with the same ke
     },
   );
   await render("Alice");
-  await click("Projects");
+  await click("Create project");
   await fill(document.querySelector(".project-page input")!, "Rainbows");
   await fill(document.querySelector("#project-brief")!, "  ");
   await click("Create project");
@@ -569,6 +569,7 @@ async function projectWorkspace(t: import("node:test").TestContext) {
   });
   const { createRoot } = await import("react-dom/client");
   const { Workspace } = await import("./app/studio/workspace");
+  const { Providers } = await import("./app/providers");
   const root = createRoot(document.querySelector("#root")!);
   t.after(async () => {
     await act(async () => root.unmount());
@@ -579,19 +580,21 @@ async function projectWorkspace(t: import("node:test").TestContext) {
     render: (id: string, demo = false) =>
       act(async () =>
         root.render(
-          <Workspace
-            key={id}
-            demo={demo}
-            sessionError=""
-            user={{
-              id,
-              displayName: id,
-              email: id + "@example.com",
-              role: "creator",
-              zone: "UTC",
-              emailReminders: false,
-            }}
-          />,
+          <Providers>
+            <Workspace
+              key={id}
+              demo={demo}
+              sessionError=""
+              user={{
+                id,
+                displayName: id,
+                email: id + "@example.com",
+                role: "creator",
+                zone: "UTC",
+                emailReminders: false,
+              }}
+            />
+          </Providers>,
         ),
       ),
     click: (name: string) =>
@@ -613,3 +616,149 @@ async function projectWorkspace(t: import("node:test").TestContext) {
       }),
   };
 }
+
+test("library preview supports pagination, layout, search and return from creation without API requests", async (t) => {
+  const { render, click, fill } = await projectWorkspace(t);
+  const network = t.mock.method(globalThis, "fetch", async () => {
+    throw Error("unexpected request");
+  });
+  await render("sample", true);
+  const settle = (ms = 30) =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+    });
+  await click("All projects");
+  await settle();
+  assert.equal(document.querySelectorAll(".library-grid li").length, 6);
+  await click("Load more");
+  await settle();
+  await click("List view");
+  assert.equal(document.querySelectorAll(".library-list li").length, 9);
+  await click("Create project");
+  await click("Cancel");
+  await settle();
+  assert.equal(document.querySelectorAll(".library-list li").length, 9);
+  const select = (label: string) =>
+    document.querySelector<HTMLSelectElement>(
+      'select[aria-label="' + label + '"]',
+    )!;
+  await act(async () => {
+    for (const [label, value] of [
+      ["Filter by format", "1:1"],
+      ["Sort projects", "title"],
+    ]) {
+      select(label).value = value;
+      select(label).dispatchEvent(
+        new window.Event("change", { bubbles: true }),
+      );
+    }
+  });
+  await fill(document.querySelector(".library input")!, "LUNAR");
+  await settle(300);
+  await settle();
+  assert.equal(document.querySelectorAll(".library-list li").length, 1);
+  assert.match(document.body.textContent, /The lunar cycle/);
+  await click("Create project");
+  await click("Cancel");
+  await settle();
+  assert.match(document.body.textContent, /Project library/);
+  assert.equal(
+    document.querySelector<HTMLInputElement>(".library input")!.value,
+    "LUNAR",
+  );
+  assert.equal(select("Filter by format").value, "1:1");
+  assert.equal(select("Sort projects").value, "title");
+  assert.equal(document.querySelectorAll(".library-list li").length, 1);
+  assert.equal(network.mock.callCount(), 0);
+});
+
+test("library clears account data and retries a failed page without losing loaded projects", async (t) => {
+  const { render, click } = await projectWorkspace(t);
+  const settle = () =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 35));
+    });
+  let attempts = 0;
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (url: string, init?: RequestInit) => {
+      const user = new Headers(init?.headers).get("X-Profile-Id");
+      assert.ok(url.startsWith("/api/v1/projects?"));
+      const second = url.includes("cursor=more");
+      if (second && ++attempts === 1)
+        return Response.json(
+          { error: { code: "UNAVAILABLE" } },
+          { status: 503 },
+        );
+      return Response.json({
+        items: [
+          {
+            id: second ? "2" : "1",
+            title: user + (second ? " two" : " one"),
+            updatedAt: new Date().toISOString(),
+            revision: 1,
+            state: "draft",
+            aspectRatio: "9:16",
+            targetSeconds: 45,
+          },
+        ],
+        nextCursor: second ? undefined : "more",
+      });
+    },
+  );
+  await render("Alice");
+  await click("Projects");
+  await settle();
+  await click("Load more");
+  await settle();
+  assert.match(document.body.textContent, /Alice one/);
+  await click("Try again");
+  await settle();
+  assert.match(document.body.textContent, /Alice two/);
+  await click("Create project");
+  await click("Cancel");
+  await settle();
+  assert.match(document.body.textContent, /Alice two/);
+  await render("Bob");
+  await settle();
+  assert.doesNotMatch(document.body.textContent, /Alice/);
+  assert.match(document.body.textContent, /Bob one/);
+});
+
+test("a focused library refreshes projects created in another tab", async (t) => {
+  const { render, click, window } = await projectWorkspace(t);
+  let created = false;
+  const requests = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      items: created
+        ? [
+            {
+              id: "new",
+              title: "From another tab",
+              updatedAt: new Date().toISOString(),
+              revision: 1,
+              state: "draft",
+              aspectRatio: "9:16",
+              targetSeconds: 45,
+            },
+          ]
+        : [],
+    }),
+  );
+  const settle = () =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    });
+  await render("Alice");
+  await click("Projects");
+  await settle();
+  assert.match(document.body.textContent, /No projects yet/);
+  created = true;
+  await act(async () => {
+    window.dispatchEvent(new window.Event("focus"));
+  });
+  await settle();
+  assert.match(document.body.textContent, /From another tab/);
+  assert.equal(requests.mock.callCount(), 2);
+});

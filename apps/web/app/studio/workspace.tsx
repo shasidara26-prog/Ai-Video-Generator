@@ -29,6 +29,7 @@ import { Members } from "./members";
 import { Team } from "./team";
 import { Profile } from "./profile";
 import { limits } from "../../../../packages/runtime/project";
+import { Library } from "./library";
 import { CreateProject } from "./create-project";
 import { Film } from "./film";
 const ideas = ["Product reveal", "Ocean documentary", "Excel tutorial"];
@@ -68,6 +69,7 @@ export function Workspace({
 }) {
   const [local, setLocal] = useState(account);
   const user = demo ? local : account;
+  const [fromLibrary, setFromLibrary] = useState(false);
   const leaveWarning = useRef("");
   const [settings, setSettings] = useState("");
   useEffect(() => {
@@ -78,7 +80,8 @@ export function Workspace({
         return;
       }
       setSettings(
-        tab === "create-project" ||
+        tab === "projects" ||
+          tab === "create-project" ||
           tab === "profile" ||
           tab === "security" ||
           ((tab === "team" || tab === "members") && user.role === "admin")
@@ -91,7 +94,7 @@ export function Workspace({
     return () => window.removeEventListener("hashchange", sync);
   }, [user.role]);
   const activePage =
-    settings === "create-project"
+    settings === "projects" || settings === "create-project"
       ? "Projects"
       : settings === "team" || settings === "members"
         ? "Team"
@@ -100,8 +103,15 @@ export function Workspace({
           : "Home";
   function navigate(
     tab:
-      "create-project" | "members" | "team" | "profile" | "security" | "home",
+      | "projects"
+      | "create-project"
+      | "members"
+      | "team"
+      | "profile"
+      | "security"
+      | "home",
   ) {
+    if (tab === "create-project") setFromLibrary(settings === "projects");
     if (tab !== "create-project") {
       if (!canLeave(leaveWarning.current)) return false;
       leaveWarning.current = "";
@@ -289,7 +299,7 @@ export function Workspace({
                 onClick={() => {
                   setDrawer(false);
                   if (name === "Team") navigate("team");
-                  else if (name === "Projects") navigate("create-project");
+                  else if (name === "Projects") navigate("projects");
                   else if (name === "Home" || name === "Settings")
                     navigate(name === "Settings" ? "profile" : "home");
                   else setPanel(name);
@@ -305,14 +315,28 @@ export function Workspace({
           {(error || sessionError) && (
             <p role="alert">{error || sessionError}</p>
           )}
-          {settings === "create-project" ? (
+          {/* Keep the same query and controls alive during a round trip to Create. */}
+          {(settings === "projects" ||
+            (fromLibrary && settings === "create-project")) && (
+            <Library
+              active={settings === "projects"}
+              userId={user.id}
+              demo={demo}
+              onCreate={() => navigate("create-project")}
+            />
+          )}
+          {settings === "projects" ? null : settings === "create-project" ? (
             <CreateProject
               userId={user.id}
               demo={demo}
               leaveWarning={leaveWarning}
               initial={{ brief, ratio, duration, voice, captions }}
-              onSaved={() => setBrief("")}
-              onCancel={() => navigate("home")}
+              onLibrary={() => navigate("projects")}
+              onSaved={() => {
+                setBrief("");
+                if (!demo) setFromLibrary(false);
+              }}
+              onCancel={() => navigate(fromLibrary ? "projects" : "home")}
             />
           ) : activePage === "Team" && user.role === "admin" ? (
             <div className="profile-page team-page">
@@ -428,7 +452,7 @@ export function Workspace({
               </div>
               <div className="work-heading">
                 <h2>Recent work</h2>
-                <button onClick={() => setPanel("Projects")}>
+                <button onClick={() => navigate("projects")}>
                   All projects <ArrowUpRight size={16} />
                 </button>
               </div>
@@ -495,19 +519,8 @@ export function Workspace({
                 </button>
               ))}
             </>
-          ) : panel === "Projects" || panel === "Media" ? (
+          ) : panel === "Media" ? (
             <>
-              {panel === "Projects" && (
-                <button
-                  className="row"
-                  onClick={() => {
-                    setPanel("");
-                    navigate("create-project");
-                  }}
-                >
-                  Create project <ArrowRight size={16} />
-                </button>
-              )}
               <p>Sample videos</p>
               {clips.map((c) => (
                 <button

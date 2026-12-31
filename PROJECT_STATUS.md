@@ -1,6 +1,6 @@
 # AI Video Generator — project status and handoff
 
-**Start here when continuing work in another editor or AI session.** The signed-in studio uses the approved Screening Room dashboard. Phase 1 dashboard and account management (F17–F24) are implemented for the local pilot. Phase 1 is approved. Phase 2 F25 Create Project is complete and approved for develop. The video planner still runs separately on the command line. No release has been deployed as part of this work.
+**Start here when continuing work in another editor or AI session.** The signed-in studio uses the approved Screening Room dashboard. Phase 1 dashboard and account management (F17–F24) are implemented for the local pilot. Phase 1 is approved. Phase 2 F25 Create Project is on develop at `4d23c8f`. F26 Project Library is approved for develop. F27 Open Saved Project is next and has not started. The video planner still runs separately on the command line. No release has been deployed as part of this work.
 
 **Feature workflow** — Verify each feature, update this handoff and commit separately after user approval. Push approved work to develop.
 
@@ -13,13 +13,14 @@
 | Homepage | Next.js and Tailwind serve a white homepage with a looping muted reel, expanded player and sample gallery. Forma is a placeholder name. | [Homepage](apps/web/app/page.tsx) |
 | Identity | Admin-managed creator access, local creator invitations, registration with an owner workspace, Argon2id passwords, login, rotating JWT cookies, logout and authenticated profile updates, password changes and local reset links. | [Routes](apps/api/auth.ts) · [Models](apps/api/identity.ts) · [Setup](README.md#local-sign-in) |
 | Studio | Screening Room supports previewing a brief, animated artwork, sample playback, navigation, profile and sign-out. Create project transfers dashboard settings into a private draft and saves the first revision in MongoDB. [Form](apps/web/app/studio/create-project.tsx) · [Storage](apps/api/projects.ts). Light and dark themes cover home, access, studio and diagnostics. | [Studio](apps/web/app/studio/page.tsx) · [Forms](apps/web/app/auth-form.tsx) |
+| Project library | Search private drafts, filter by format, sort, switch views, load more and inspect project metadata. | [Library](apps/web/app/studio/library.tsx) · [API](apps/api/projects.ts) |
 | API and diagnostics | Express exposes `GET /api/v1/health`. The Next.js proxy serves the same path. `/status` shows the API and MongoDB state using TanStack Query and Redux Toolkit. Disabled MongoDB is expected in lightweight mode. | [API](apps/api/app.ts) · [Status](apps/web/app/status/page.tsx) |
 | Local services | Optional Mongoose connection, single-node MongoDB replica set and Redis configuration. The BullMQ worker only answers diagnostic pings. | [Compose](compose.yaml) · [Worker](apps/worker/main.ts) · [Configuration](packages/runtime/index.ts) |
 | Planning | CLI accepts fixtures or a topic or brief for Gemini. Zod checks script, storyboard, evidence references and timing cues. Review produces an approval fingerprint. | [CLI](apps/cli/main.ts) · [Planner](packages/planner/index.ts) |
 | Narration | Approved CLI drafts can request ElevenLabs MP3s, character timings and cue frames. Files and validated cache entries stay under ignored `outputs/`. | [Narration instructions](README.md#live-generation) |
 | Rendering | Solar and Excel use separate sample renderers. The sample MP4s demonstrate the visual target. | [Solar](samples/solar/reel.py) · [Excel](samples/vba-test/render.py) |
 
-**Still planned** — Production email delivery, project library, reopening and editing revisions, the web editor, API generation jobs, Socket.IO progress, a shared Remotion preview and export renderer, media checks, private R2 storage, Instagram connection, publishing, calendar and recurring jobs. The API and database documents describe the target. Check the implementation table before assuming an endpoint exists.
+**Still planned** — Production email delivery, reopening and editing revisions, the web editor, API generation jobs, Socket.IO progress, a shared Remotion preview and export renderer, media checks, private R2 storage, Instagram connection, publishing, calendar and recurring jobs. The API and database documents describe the target. Check the implementation table before assuming an endpoint exists.
 
 **Pilot scope** — Internal team, English educational videos, portrait 9:16, 30/45/60 seconds. Keep other video types possible. Domain purchase, final branding, pricing and subscriptions are deferred.
 
@@ -32,7 +33,7 @@
 
 ## Next proposed work
 
-Design F26 Project Library in Stitch in light and dark themes. Get design approval before implementing workspace-scoped listing and pagination. The feature history below records earlier milestones and the checks performed as each feature was added.
+F26 is approved. Next proposed feature is F27, opening a saved project and reading its full brief. Start with a feature plan, then design review in Stitch before implementation. The feature history below records earlier milestones and the checks performed as each feature was added.
 
 ## Phase 1 review
 
@@ -49,7 +50,7 @@ Design F26 Project Library in Stitch in light and dark themes. Get design approv
 
 ## Phase 2 progress
 
-F25 implements POST /api/v1/projects. Use /studio#create-project while signed in or /studio-preview#create-project for a local example without saving. The preview uses existing art and recorded narration. Additional formats are stored as preferences only. Listing, reading, editing and generating drafts are still pending. Verify that two accounts cannot read or change each other's drafts. Reconcile the [API contract](docs/openapi.json) and [identity design](docs/DB_DESIGN.md#identity-and-workspace-controls) with the local pilot. Each user owns one workspace, redemption consumes the invitation, and each session family stores the current refresh digest plus its predecessor for race detection. Invitation preview uses POST /api/v1/auth/invitation. Shared memberships, production email and deployment remain open.
+F25 implements POST /api/v1/projects. Use /studio#create-project while signed in or /studio-preview#create-project for a local example without saving. The preview uses existing art and recorded narration. Additional formats are stored as preferences only. F26 lists private drafts at /studio#projects via GET /api/v1/projects. Use /studio-preview#projects for sample data. Full brief retrieval, editing and generation are pending. Reconcile the [API contract](docs/openapi.json) and [identity design](docs/DB_DESIGN.md#identity-and-workspace-controls) with the local pilot. Each user owns one workspace, redemption consumes the invitation, and each session family stores the current refresh digest plus its predecessor for race detection. Invitation preview uses POST /api/v1/auth/invitation. Shared memberships, production email and deployment remain open.
 
 Refer to the [PRD](docs/PRD.md), [system design](docs/SYSTEM_DESIGN.md) and [pipeline strategy](docs/PIPELINE_STRATEGY.md) for the broader sequence.
 
@@ -161,3 +162,14 @@ The person or AI preparing the push updates this file as part of the change. Ref
 - F25 review fixes on develop protect unsaved edits on navigation and refresh. An unconfirmed submission stores the validated draft and key in account-specific sessionStorage until success. Reopen Create project in the same tab and resubmit unchanged to recover the receipt. If storage is blocked, retry before leaving. Preview skips this storage and all creation requests.
 - Dashboard and form share the 20,000-character limit. Validation identifies the field, source excerpts have numbered labels, the empty cover says “Untitled project” and the creation contract excludes deferred asset settings.
 - Rechecked TypeScript, ESLint, 21 backend/contract/planner tests, 7 React/session tests, isolated MongoDB integration, Git whitespace and production build. Chrome verified navigation prompts, same-key recovery across reload with simulated API responses and a 320px preview. F25 approved for develop. F26 starts with design review.
+
+### 2026-12-31 · develop · F26 Project Library
+
+- Implemented approved Stitch frames 33 and 34 in light and dark themes. Projects, All projects and the signed-in creation receipt lead to the library. Covers are illustrative. Dashboard Recent work remains sample content.
+- MongoDB reads summaries from the authenticated workspace. API startup fills missing aspect ratios and durations on F25 drafts from their current revision, preserving edit timestamps. Future revision changes must keep these summary fields in sync. The API returns summary fields, supports literal title search, aspect ratio filtering and updated, oldest or title ordering. Cursors are scoped to the workspace and filters. Updated OpenAPI and API design.
+- Passed TypeScript, ESLint, 21 backend/planner/contract tests, 9 React/session tests, isolated MongoDB integration, production build and Git whitespace check. Chrome verified light and dark layouts down to 320px, grid/list, search, filtering, paging, empty states, creation and persistence after reload with a disposable account. Signed-out requests returned 401.
+- Pending review. No commit, push or deployment. Project details are read-only metadata. Full briefs, editing, rendering and generated thumbnails remain future work.
+- Review fixes preserve loaded pages, layout, search, sort and format on Cancel. The signed-in library refreshes on visibility or window focus. Added format and case-insensitive title indexes for filtered and unfiltered queries. Library reads no longer join revisions.
+- Rechecked TypeScript, ESLint, 21 backend/contract/planner tests, 10 web tests and isolated MongoDB integration including repeated summary backfill and index checks. Chrome confirmed Cancel and two-tab creation with a simulated focus event against disposable MongoDB data. No large-library benchmark.
+- F26 approved for develop. Corrected outdated README and API design statements about which features are implemented. Before the commit, rechecked TypeScript, ESLint, 21 backend/contract/planner tests, 10 web tests, isolated MongoDB integration, production build and Git whitespace. Browser QA was not repeated in this final check.
+- Known documentation gaps: POST /api/v1/auth/invitation is missing from OpenAPI, most API errors return only a code instead of the documented Problem shape, and projects do not store the createdBy and schemaVersion fields in the database design. Next plan F27. Access to the Stitch design project is needed for its screens.

@@ -119,6 +119,7 @@ type Props = {
     captions: boolean;
   };
   onSaved: () => void;
+  onLibrary: () => void;
   onCancel: () => void;
 };
 export function CreateProject({
@@ -127,6 +128,7 @@ export function CreateProject({
   demo,
   initial,
   onSaved,
+  onLibrary,
   onCancel,
 }: Props) {
   const slot = "forma:pending-project:" + userId;
@@ -273,10 +275,10 @@ export function CreateProject({
           “{saved}”{" "}
           {demo
             ? "was previewed only. Sign in to save a draft."
-            : "is saved as a private draft. You’ll be able to reopen it when the project library is available."}
+            : "is saved as a private draft in your project library."}
         </p>
-        <button className="primary" onClick={onCancel}>
-          Back to dashboard
+        <button className="primary" onClick={demo ? onCancel : onLibrary}>
+          {demo ? "Back to dashboard" : "View project library"}
         </button>
       </div>
     );

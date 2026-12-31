@@ -1,4 +1,8 @@
-import type { ProjectInput } from "../../../packages/runtime/project";
+import type {
+  ProjectInput,
+  ProjectFilters,
+  ProjectPage,
+} from "../../../packages/runtime/project";
 export type User = {
   id: string;
   email: string;
@@ -210,4 +214,25 @@ export function createProject(
   updatedAt: string;
 }> {
   return accountWrite("/projects", id, input, key);
+}
+
+export function listProjects(
+  id: string,
+  filters: ProjectFilters,
+  cursor: string,
+  signal: AbortSignal,
+): Promise<ProjectPage> {
+  const params = new URLSearchParams({ limit: "6", sort: filters.sort });
+  if (filters.q) params.set("q", filters.q);
+  if (filters.format) params.set("format", filters.format);
+  if (cursor) params.set("cursor", cursor);
+  return withAccount(id, async () =>
+    data(
+      await fetch(base + "/projects?" + params, {
+        signal,
+        cache: "no-store",
+        headers: { "X-Profile-Id": id },
+      }),
+    ),
+  );
 }

@@ -1,4 +1,4 @@
-import { createDraft } from "./projects.ts";
+import { createDraft, libraryQuery, listProjects } from "./projects.ts";
 import { projectInput } from "../../packages/runtime/project.ts";
 import { memberRoutes } from "./members.ts";
 import { invitationRoutes, type InviteDelivery } from "./invitations.ts";
@@ -364,6 +364,17 @@ export function authRouter(
   });
   router.use("/invitations", invitationRoutes(origin, deliverInvite));
   router.use("/admin/users", memberRoutes());
+  router.get("/projects", async (req, res) => {
+    const current = await currentAccount(req);
+    if (!current) return invalid(res);
+    if (req.get("X-Profile-Id") !== current.user.id)
+      return fail(res, 409, "ACCOUNT_CHANGED");
+    const parsed = libraryQuery.safeParse(req.query);
+    if (!parsed.success) return fail(res, 400, "INVALID_INPUT");
+    const result = await listProjects(current.workspaceId, parsed.data);
+    if (!result) return fail(res, 400, "INVALID_CURSOR");
+    res.json(result);
+  });
   router.post("/projects", async (req, res) => {
     const current = await currentAccount(req);
     if (!current) return invalid(res);

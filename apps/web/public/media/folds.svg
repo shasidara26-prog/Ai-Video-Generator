@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 440">
+<defs>
+<linearGradient id="a" x2="1" y2="1"><stop stop-color="#ffcaa5"/><stop offset=".32" stop-color="#ff5225"/><stop offset=".44" stop-color="#ffe5c1"/><stop offset=".64" stop-color="#ff7852"/><stop offset=".8" stop-color="#e23914"/><stop offset="1" stop-color="#faad69"/></linearGradient>
+<path id="r" d="M190 236 C120 60 400 80 522 164 S586 439 410 327 S260 412 190 236Z" stroke="url(#a)" stroke-width="4" fill="none"/>
+</defs>
+<rect width="800" height="440" fill="#f9eadd"/>
+<use href="#r" transform="rotate(0 400 225) translate(0 0)" opacity=".78"/>
+<use href="#r" transform="rotate(3 400 225) translate(1 -1)" opacity=".78"/>
+<use href="#r" transform="rotate(6 400 225) translate(2 -2)" opacity=".78"/>
+<use href="#r" transform="rotate(9 400 225) translate(3 -3)" opacity=".78"/>
+<use href="#r" transform="rotate(12 400 225) translate(4 -4)" opacity=".78"/>
+<use href="#r" transform="rotate(15 400 225) translate(5 -5)" opacity=".78"/>
+<use href="#r" transform="rotate(18 400 225) translate(6 -6)" opacity=".78"/>
+<use href="#r" transform="rotate(21 400 225) translate(7 -7)" opacity=".78"/>
+<use href="#r" transform="rotate(24 400 225) translate(8 -8)" opacity=".78"/>
+<use href="#r" transform="rotate(27 400 225) translate(9 -9)" opacity=".78"/>
+<use href="#r" transform="rotate(30 400 225) translate(10 -10)" opacity=".78"/>
+<use href="#r" transform="rotate(33 400 225) translate(11 -11)" opacity=".78"/>
+<use href="#r" transform="rotate(36 400 225) translate(12 -12)" opacity=".78"/>
+<use href="#r" transform="rotate(39 400 225) translate(13 -13)" opacity=".78"/>
+<use href="#r" transform="rotate(42 400 225) translate(14 -14)" opacity=".78"/>
+<use href="#r" transform="rotate(45 400 225) translate(15 -15)" opacity=".78"/>
+<use href="#r" transform="rotate(48 400 225) translate(16 -16)" opacity=".78"/>
+<use href="#r" transform="rotate(51 400 225) translate(17 -17)" opacity=".78"/>
+<use href="#r" transform="rotate(54 400 225) translate(18 -18)" opacity=".78"/>
+<use href="#r" transform="rotate(57 400 225) translate(19 -19)" opacity=".78"/>
+<use href="#r" transform="rotate(60 400 225) translate(20 -20)" opacity=".78"/>
+<use href="#r" transform="rotate(63 400 225) translate(21 -21)" opacity=".78"/>
+<use href="#r" transform="rotate(66 400 225) translate(22 -22)" opacity=".78"/>
+<use href="#r" transform="rotate(69 400 225) translate(23 -23)" opacity=".78"/>
+<use href="#r" transform="rotate(72 400 225) translate(24 -24)" opacity=".78"/>
+<use href="#r" transform="rotate(75 400 225) translate(25 -25)" opacity=".78"/>
+<use href="#r" transform="rotate(78 400 225) translate(26 -26)" opacity=".78"/>
+<use href="#r" transform="rotate(81 400 225) translate(27 -27)" opacity=".78"/>
+<use href="#r" transform="rotate(84 400 225) translate(28 -28)" opacity=".78"/>
+<use href="#r" transform="rotate(87 400 225) translate(29 -29)" opacity=".78"/>
+<use href="#r" transform="rotate(90 400 225) translate(30 -30)" opacity=".78"/>
+<use href="#r" transform="rotate(93 400 225) translate(31 -31)" opacity=".78"/>
+<use href="#r" transform="rotate(96 400 225) translate(32 -32)" opacity=".78"/>
+<use href="#r" transform="rotate(99 400 225) translate(33 -33)" opacity=".78"/>
+<use href="#r" transform="rotate(102 400 225) translate(34 -34)" opacity=".78"/>
+<use href="#r" transform="rotate(105 400 225) translate(35 -35)" opacity=".78"/>
+<use href="#r" transform="rotate(108 400 225) translate(36 -36)" opacity=".78"/>
+<use href="#r" transform="rotate(111 400 225) translate(37 -37)" opacity=".78"/>
+<use href="#r" transform="rotate(114 400 225) translate(38 -38)" opacity=".78"/>
+<use href="#r" transform="rotate(117 400 225) translate(39 -39)" opacity=".78"/>
+<use href="#r" transform="rotate(120 400 225) translate(40 -40)" opacity=".78"/>
+<use href="#r" transform="rotate(123 400 225) translate(41 -41)" opacity=".78"/>
+<use href="#r" transform="rotate(126 400 225) translate(42 -42)" opacity=".78"/>
+<use href="#r" transform="rotate(129 400 225) translate(43 -43)" opacity=".78"/>
+</svg>

@@ -1029,10 +1029,21 @@
         "summary": "Browse video library",
         "parameters": [
           {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
             "name": "state",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "draft"
+              ]
             },
             "required": false
           },
@@ -1040,7 +1051,8 @@
             "name": "q",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 120
             },
             "required": false
           },
@@ -1048,7 +1060,8 @@
             "name": "cursor",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 1500
             },
             "required": false
           },
@@ -1062,6 +1075,31 @@
               "default": 25
             },
             "required": false
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "9:16",
+                "16:9",
+                "1:1"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "updated",
+                "oldest",
+                "title"
+              ],
+              "default": "updated"
+            }
           }
         ],
         "responses": {
@@ -1103,7 +1141,8 @@
             "$ref": "#/components/responses/Failure"
           }
         },
-        "x-access": "creator"
+        "x-access": "creator",
+        "description": "F26 returns private drafts for the current workspace. Search matches literal title substrings without regard to case. Reuse nextCursor only for the same account and filters."
       },
       "post": {
         "tags": [
@@ -9361,7 +9400,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Project"
+              "$ref": "#/components/schemas/LibraryItem"
             }
           },
           "nextCursor": {
@@ -9773,6 +9812,50 @@
           "audience",
           "sources",
           "settings"
+        ]
+      },
+      "LibraryItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "title": {
+            "type": "string"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/Rev"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft"
+            ]
+          },
+          "updatedAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "aspectRatio": {
+            "type": "string",
+            "enum": [
+              "9:16",
+              "16:9",
+              "1:1"
+            ]
+          },
+          "targetSeconds": {
+            "$ref": "#/components/schemas/Duration"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "revision",
+          "state",
+          "updatedAt",
+          "aspectRatio",
+          "targetSeconds"
         ]
       }
     },

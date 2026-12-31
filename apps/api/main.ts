@@ -1,3 +1,4 @@
+import { backfillProjectSummaries } from "./projects.ts";
 import { localMailboxDelivery } from "./reset-mail.ts";
 import { prepareIdentity } from "./identity.ts";
 import { apiConfig } from "@video/runtime";
@@ -9,6 +10,7 @@ if (MONGODB_URI) {
   try {
     await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
     await prepareIdentity();
+    await backfillProjectSummaries();
   } catch {
     console.error(
       "MongoDB connection failed. Check MONGODB_URI and local services.",

@@ -1,4 +1,4 @@
-import { Project, VideoVersion } from "./projects.ts";
+import { Project, VideoVersion, backfillProjectSummaries } from "./projects.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -183,6 +183,92 @@ test("auth and account recovery", { timeout: 30000 }, async (t) => {
     revision: 1,
   }).orFail();
   assert.deepEqual(snapshot.brief, draft.brief);
+  const summary = await Project.findById(receipt.id).orFail();
+  assert.equal(summary.aspectRatio, "9:16");
+  assert.equal(summary.targetSeconds, 45);
+  // Simulate an F25 draft, then repeat startup without changing the sort timestamp.
+  await Project.collection.updateOne(
+    { _id: summary._id },
+    { $unset: { aspectRatio: "", targetSeconds: "" } },
+  );
+  await backfillProjectSummaries();
+  await backfillProjectSummaries();
+  const indexes = await Project.collection.indexes();
+  for (const key of [
+    { workspaceId: 1, title: 1, _id: 1 },
+    { workspaceId: 1, aspectRatio: 1, title: 1, _id: 1 },
+  ]) {
+    const index = indexes.find(
+      (entry) => JSON.stringify(entry.key) === JSON.stringify(key),
+    );
+    assert.equal(index?.collation?.locale, "en");
+    assert.equal(index?.collation?.strength, 2);
+  }
+  assert.ok(
+    indexes.some(
+      (entry) => entry.key.aspectRatio === 1 && entry.key.updatedAt === -1,
+    ),
+  );
+  const library = async (query = "") => {
+    const response = await request("projects" + query, undefined, headers);
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  assert.equal((await request("projects")).status, 409);
+  assert.equal(
+    (await request("projects", undefined, { ...headers, cookie: "" })).status,
+    401,
+  );
+  assert.deepEqual((await library()).items, [
+    { ...receipt, aspectRatio: "9:16", targetSeconds: 45 },
+  ]);
+  for (const title of ["Zinc [1]", "amber", "amber"]) {
+    const created = await request(
+      "projects",
+      {
+        title,
+        brief: {
+          ...draft.brief,
+          settings: { ...draft.brief.settings, aspectRatio: "16:9" },
+        },
+      },
+      { ...headers, "idempotency-key": randomToken() },
+    );
+    assert.equal(created.status, 201);
+  }
+  assert.equal((await library("?q=ZINC%20%5B1%5D")).items.length, 1);
+  assert.equal((await library("?q=.*")).items.length, 0);
+  assert.equal((await library("?format=16:9")).items.length, 3);
+  assert.deepEqual(
+    (await library("?sort=title&format=16:9")).items.map(
+      (item: { title: string }) => item.title,
+    ),
+    ["amber", "amber", "Zinc [1]"],
+  );
+  assert.equal((await library("?sort=oldest")).items[0].id, receipt.id);
+  const firstPage = await library("?sort=title&limit=2");
+  const secondPage = await library(
+    "?sort=title&limit=2&cursor=" + firstPage.nextCursor,
+  );
+  const rows = [...firstPage.items, ...secondPage.items];
+  assert.deepEqual(
+    rows.map((item) => item.title),
+    ["Alpine light", "amber", "amber", "Zinc [1]"],
+  );
+  assert.equal(new Set(rows.map((item) => item.id)).size, 4);
+  assert.equal(secondPage.nextCursor, undefined);
+  for (const query of [
+    "?cursor=invalid",
+    "?limit=101",
+    "?format=other",
+    "?cursor=" + firstPage.nextCursor,
+    "?workspaceId=wrong",
+  ]) {
+    assert.equal(
+      (await request("projects" + query, undefined, headers)).status,
+      400,
+    );
+  }
   const edits = {
     displayName: "  Maya Patel  ",
     zone: "Asia/Kolkata",
@@ -547,6 +633,23 @@ test("auth and account recovery", { timeout: 30000 }, async (t) => {
   assert.equal(
     await Project.exists({ _id: otherId, workspaceId: owner.id }),
     null,
+  );
+  const creatorHeaders = { "x-profile-id": creator.id };
+  const own = await (
+    await request("projects", undefined, creatorHeaders)
+  ).json();
+  assert.equal(own.items.length, 1);
+  assert.equal(own.items[0].id, otherId);
+  assert.equal((await request("projects", undefined, headers)).status, 409);
+  assert.equal(
+    (
+      await request(
+        "projects?sort=title&cursor=" + firstPage.nextCursor,
+        undefined,
+        creatorHeaders,
+      )
+    ).status,
+    400,
   );
   const users = "admin/users";
   const status = users + "/" + creator.id + "/status";

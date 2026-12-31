@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 440">
+<defs>
+<linearGradient id="a" x2="0" y2="1"><stop stop-color="#122a2e"/><stop offset=".48" stop-color="#456965"/><stop offset="1" stop-color="#102127"/></linearGradient>
+<linearGradient id="b"><stop stop-color="#567c77"/><stop offset=".5" stop-color="#b1ffe4"/><stop offset="1" stop-color="#88dcca"/></linearGradient>
+</defs>
+<rect width="800" height="440" fill="url(#a)"/>
+<g stroke="url(#b)" fill="none" opacity=".7" stroke-width="1.4">
+<path d="M-10 200 Q90 62 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(-22 0)"/>
+<path d="M-10 201 Q90 68 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(-21 0)"/>
+<path d="M-10 202 Q90 74 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(-20 0)"/>
+<path d="M-10 203 Q90 80 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(-19 0)"/>
+<path d="M-10 204 Q90 86 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(-18 0)"/>
+<path d="M-10 205 Q90 92 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(-17 0)"/>
+<path d="M-10 206 Q90 98 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(-16 0)"/>
+<path d="M-10 207 Q90 104 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(-15 0)"/>
+<path d="M-10 208 Q90 110 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(-14 0)"/>
+<path d="M-10 209 Q90 116 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(-13 0)"/>
+<path d="M-10 210 Q90 122 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(-12 0)"/>
+<path d="M-10 211 Q90 128 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(-11 0)"/>
+<path d="M-10 212 Q90 134 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(-10 0)"/>
+<path d="M-10 213 Q90 140 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(-9 0)"/>
+<path d="M-10 214 Q90 146 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(-8 0)"/>
+<path d="M-10 215 Q90 152 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(-7 0)"/>
+<path d="M-10 216 Q90 158 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(-6 0)"/>
+<path d="M-10 217 Q90 164 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(-5 0)"/>
+<path d="M-10 218 Q90 170 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(-4 0)"/>
+<path d="M-10 219 Q90 176 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(-3 0)"/>
+<path d="M-10 220 Q90 182 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(-2 0)"/>
+<path d="M-10 221 Q90 188 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(-1 0)"/>
+<path d="M-10 222 Q90 194 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(0 0)"/>
+<path d="M-10 223 Q90 200 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(1 0)"/>
+<path d="M-10 224 Q90 206 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(2 0)"/>
+<path d="M-10 225 Q90 212 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(3 0)"/>
+<path d="M-10 226 Q90 218 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(4 0)"/>
+<path d="M-10 227 Q90 224 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(5 0)"/>
+<path d="M-10 228 Q90 230 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(6 0)"/>
+<path d="M-10 229 Q90 236 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(7 0)"/>
+<path d="M-10 230 Q90 242 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(8 0)"/>
+<path d="M-10 231 Q90 248 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(9 0)"/>
+<path d="M-10 232 Q90 254 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(10 0)"/>
+<path d="M-10 233 Q90 260 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(11 0)"/>
+<path d="M-10 234 Q90 266 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(12 0)"/>
+<path d="M-10 235 Q90 272 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(13 0)"/>
+<path d="M-10 236 Q90 278 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(14 0)"/>
+<path d="M-10 237 Q90 284 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(15 0)"/>
+<path d="M-10 238 Q90 290 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(16 0)"/>
+<path d="M-10 239 Q90 296 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(17 0)"/>
+<path d="M-10 240 Q90 302 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(18 0)"/>
+<path d="M-10 241 Q90 308 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(19 0)"/>
+<path d="M-10 242 Q90 314 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(20 0)"/>
+<path d="M-10 243 Q90 320 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(21 0)"/>
+<path d="M-10 244 Q90 326 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(22 0)"/>
+<path d="M-10 245 Q90 332 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(23 0)"/>
+<path d="M-10 246 Q90 338 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(24 0)"/>
+<path d="M-10 247 Q90 344 180 220 T360 220 T540 220 T720 220 T900 220" transform="translate(25 0)"/>
+</g>
+</svg>

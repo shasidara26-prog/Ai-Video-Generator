@@ -6360,7 +6360,7 @@
           "Administration"
         ],
         "operationId": "listInvites",
-        "summary": "Inspect invitations",
+        "summary": "List pending creator invitations",
         "parameters": [
           {
             "name": "cursor",
@@ -6380,6 +6380,14 @@
               "default": 25
             },
             "required": false
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6442,9 +6450,18 @@
             "name": "Idempotency-Key",
             "in": "header",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]{1,128}$"
             },
             "required": true
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6531,6 +6548,14 @@
               "type": "string"
             },
             "required": true
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {

@@ -54,6 +54,12 @@ Run `pnpm invite admin@example.com admin` for the first local administrator. Use
 
 Run `pnpm test:auth` against the local replica set. It creates and drops a separate randomly named test database. Keep this unauthenticated MongoDB instance on a trusted local machine only.
 
+### Creator invitations
+
+Sign in as an administrator and open [Team](http://127.0.0.1:3000/studio#team). Enter the creator’s email and select **Create invitation**. Find the matching private file in `.local/invite-mail/`. The link works once within 24 hours. The pilot sends no email. Each creator gets a private workspace. Use **Revoke** and confirm to invalidate a pending link. Refresh to see invitations accepted in another browser. Admin provisioning stays in the CLI.
+
+Try the [Team preview](http://127.0.0.1:3000/studio-preview#team) without creating database records or files.
+
 ### Local password recovery
 
 Open [Forgot password](http://127.0.0.1:3000/forgot-password) and enter an existing local test account’s email. The response is identical for unknown and disabled accounts. In development with loopback HTTP and local MongoDB, open the newest matching file in `.local/reset-mail/`. No email is sent. Anyone with access to the file can use the link, so keep it private. The local API removes expired messages on startup and once a minute while running. Production recovery requests return 503 until a mail provider is configured.

@@ -24,8 +24,16 @@ test("auth and account recovery", { timeout: 30000 }, async (t) => {
   await mongoose.connect(uri, { dbName, serverSelectionTimeoutMS: 4000 });
   const origin = "http://127.0.0.1:3000";
   let deliver: (value: string) => void | Promise<void>;
+  const links: string[] = [];
+  let hold: ((url: string) => Promise<void>) | undefined;
+
   const server = createApp(() => "connected", {
     origin,
+    deliverInvite: async (address, url) => {
+      if (hold) return hold(url);
+      if (address === "fail@example.com") throw Error("Delivery failed");
+      links.push(url);
+    },
     deliverReset: async (address, url) => {
       await deliver(address + " " + url);
     },
@@ -52,7 +60,13 @@ test("auth and account recovery", { timeout: 30000 }, async (t) => {
     headers: Record<string, string> = {},
   ) {
     const response = await fetch(base + path, {
-      method: body ? (path === "me" ? "PATCH" : "POST") : "GET",
+      method: path.startsWith("invitations/")
+        ? "DELETE"
+        : body
+          ? path === "me"
+            ? "PATCH"
+            : "POST"
+          : "GET",
       headers: {
         origin,
         cookie: Object.values(jar).join("; "),
@@ -319,7 +333,137 @@ test("auth and account recovery", { timeout: 30000 }, async (t) => {
   // Hold the first delivery open while a second request is accepted.
   const primary = { ...jar };
   const other = "alternate@example.com";
-  const otherInvite = await invite(other, "creator");
+  const adminHeaders = { ...headers, "idempotency-key": randomToken() };
+  const create = (address: string, key = randomToken()) =>
+    request(
+      "invitations",
+      { email: address },
+      { ...headers, "idempotency-key": key },
+    );
+  assert.equal((await request("invitations")).status, 409);
+  assert.equal((await create(email)).status, 409);
+  assert.equal((await create("fail@example.com")).status, 503);
+  assert.equal(
+    await Invitation.countDocuments({ emailNormalized: "fail@example.com" }),
+    0,
+  );
+  for (const failDelivery of [true, false]) {
+    const address = "blocked@example.com";
+    const key = randomToken();
+    let start!: (url: string) => void, releaseDelivery!: () => void;
+    const started = new Promise<string>((resolve) => {
+      start = resolve;
+    });
+    const gate = new Promise<void>((resolve) => {
+      releaseDelivery = resolve;
+    });
+    hold = async (url) => {
+      start(url);
+      await gate;
+      if (failDelivery) throw Error("Delivery failed");
+    };
+    const original = create(address, key);
+    const url = await started;
+    const duplicate = await create(address, key);
+    assert.equal(duplicate.status, 409);
+    assert.equal((await duplicate.json()).error.code, "DELIVERY_IN_PROGRESS");
+    assert.deepEqual(
+      (await (await request("invitations", undefined, headers)).json()).items,
+      [],
+    );
+    assert.equal(
+      (await request("auth/invitation", { token: url.split("#")[1] })).status,
+      410,
+    );
+    releaseDelivery();
+    const delivered = await original;
+    assert.equal(delivered.status, failDelivery ? 503 : 201);
+    hold = undefined;
+    if (failDelivery) {
+      assert.equal(
+        await Invitation.countDocuments({ emailNormalized: address }),
+        0,
+      );
+    } else {
+      const receipt = await delivered.json();
+      assert.deepEqual(await (await create(address, key)).json(), receipt);
+      assert.equal(
+        (await request("invitations/" + receipt.id, undefined, headers)).status,
+        204,
+      );
+    }
+  }
+  const raced = await Promise.all([
+    create("race@example.com"),
+    create("RACE@example.com"),
+  ]);
+  assert.deepEqual(raced.map((r) => r.status).sort(), [201, 409]);
+  assert.equal(
+    (await raced.find((r) => r.status === 409)!.json()).error.code,
+    "INVITATION_PENDING",
+  );
+  const winner = await raced.find((r) => r.status === 201)!.json();
+  assert.equal(links.length, 1);
+  links.length = 0;
+  assert.equal(
+    (await request("invitations/" + winner.id, undefined, headers)).status,
+    204,
+  );
+  const created = await request("invitations", { email: other }, adminHeaders);
+  assert.equal(created.status, 201);
+  const item = await created.json();
+  assert.deepEqual(Object.keys(item).sort(), [
+    "email",
+    "expiresAt",
+    "id",
+    "state",
+  ]);
+  assert.deepEqual(
+    await (await request("invitations", { email: other }, adminHeaders)).json(),
+    item,
+  );
+  assert.equal(links.length, 1);
+  assert.equal(
+    (
+      await request(
+        "invitations",
+        { email: "another@example.com" },
+        adminHeaders,
+      )
+    ).status,
+    409,
+  );
+  assert.equal((await create(other.toUpperCase())).status, 409);
+  assert.equal((await create("second@example.com")).status, 201);
+  const page = await (
+    await request("invitations?limit=1", undefined, headers)
+  ).json();
+  assert.equal(page.items.length, 1);
+  assert.deepEqual(
+    (
+      await (
+        await request(
+          "invitations?cursor=" + page.nextCursor,
+          undefined,
+          headers,
+        )
+      ).json()
+    ).items,
+    [item],
+  );
+  const revoke = "invitations/" + page.items[0].id;
+  assert.equal(
+    (await request(revoke, undefined, { ...headers, "x-csrf-token": "bad" }))
+      .status,
+    403,
+  );
+  assert.equal((await request(revoke, undefined, headers)).status, 204);
+  assert.equal(
+    (await request("auth/invitation", { token: links[1].split("#")[1] }))
+      .status,
+    410,
+  );
+  const otherInvite = links[0].split("#")[1];
   assert.equal(
     (
       await request("auth/register", {
@@ -330,7 +474,14 @@ test("auth and account recovery", { timeout: 30000 }, async (t) => {
     ).status,
     200,
   );
+  assert.equal((await request("invitations", undefined, headers)).status, 403);
+  assert.equal((await create("denied@example.com")).status, 403);
+  assert.equal((await request(revoke, undefined, headers)).status, 403);
   jar = primary;
+  assert.deepEqual(
+    (await (await request("invitations", undefined, headers)).json()).items,
+    [],
+  );
   let release!: () => void;
   const blocked = new Promise<void>((resolve) => {
     release = resolve;

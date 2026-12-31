@@ -66,7 +66,8 @@ This diagram highlights the main reads and writes. The collection dictionary bel
 |---|---|---|
 | users | emailNormalized S, displayName S, passwordHash S, role Key, status Key, zone S, emailReminders B, sessionEpoch I, disabledAt? D | U(emailNormalized), (status, -createdAt). Argon2id hash excluded from ordinary reads. |
 | workspaces | ownerId ID, state active or suspended, defaultBrandId? ID, storageBytes L | U(ownerId). No public workspace switching. |
-| invitations | emailNormalized S, invitedBy ID, tokenDigest S, state Key, expiresAt D, acceptedAt? D, purgeAt? D | U(tokenDigest), U(emailNormalized) P pending, TTL(purgeAt). Expire stale pending invite on reissue. |
+| invitereceipts (local pilot) | requestId S, emailNormalized S, invitationId ID, expiresAt D | U(requestId), TTL(expiresAt). Replays the creation receipt for an active, delivered invitation without storing the private link. |
+| invitations | emailNormalized S, invitedBy ID, tokenDigest S, state Key, expiresAt D, acceptedAt? D, purgeAt? D | U(tokenDigest), U(emailNormalized) P pending, TTL(purgeAt). Expire stale pending invite on reissue. The pilot hides rows marked delivering until mailbox delivery succeeds, deletes on acceptance or revocation, and applies TTL to expiresAt. |
 | sessions | userId ID, familyId Key, refreshDigest S, epoch I, state active, rotated or revoked, replacedBy? ID, expiresAt D, revokedAt? D, purgeAt D | U(refreshDigest), (userId, state), (familyId), TTL(purgeAt). Keep rotated history through reuse detection. |
 | oneTimeTokens | userId ID, kind reset or oauth, digest S, epoch I for reset, sessionId? ID, workspaceId? ID, expiresAt D, consumedAt? D | U(kind, digest), U(kind, userId) for reset, TTL(expiresAt). Reset records are deleted on use. OAuth requires initiating session and workspace. |
 | brandKits | W, version I, settings Brand, deletedAt? D | (W, -updatedAt). Soft deletion preserves copied snapshot settings. |

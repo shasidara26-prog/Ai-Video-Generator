@@ -313,3 +313,78 @@ test("recovery removes link secrets, handles expired links and redirects after r
   }
   assert.equal(redirect, "/sign-in?passwordChanged");
 });
+
+test("Team validates corrected emails, retries a lost response and permits reinviting after expiry", async (t) => {
+  const { window } = new JSDOM('<div id="root"></div>', {
+    url: "http://localhost/studio#team",
+  });
+  Object.assign(globalThis, {
+    window,
+    document: window.document,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const { createRoot } = await import("react-dom/client");
+  const { Team } = await import("./app/studio/team");
+  const root = createRoot(document.querySelector("#root")!);
+  t.after(async () => {
+    await act(async () => root.unmount());
+    window.close();
+  });
+  const keys: string[] = [];
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/csrf")) return Response.json({ csrfToken: "test" });
+      if (init?.method !== "POST") return Response.json({ items: [] });
+      keys.push(new Headers(init.headers).get("Idempotency-Key")!);
+      if (keys.length === 1) throw new TypeError("Network interrupted");
+      return Response.json(
+        {
+          id: "invite",
+          email: "test@example.com",
+          expiresAt: new Date(now + 86400000).toISOString(),
+        },
+        { status: 201 },
+      );
+    },
+  );
+  await act(async () => root.render(<Team id="admin" demo={false} />));
+  const input = document.querySelector<HTMLInputElement>("#invite-address")!;
+  const fill = (value: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        "value",
+      )!.set!.call(input, value);
+      input.dispatchEvent(new window.Event("input", { bubbles: true }));
+    });
+  const submit = () =>
+    act(async () =>
+      document.querySelector<HTMLButtonElement>("button.primary")!.click(),
+    );
+  for (const address of ["a..b@example.com", ".start@example.com"]) {
+    await fill(address);
+    await submit();
+    assert.match(document.body.textContent, /Enter a valid email address/);
+    await fill("test@example.com");
+    assert.equal(document.querySelector("[role=alert]"), null);
+  }
+  assert.equal(keys.length, 0);
+  await submit();
+  await submit();
+  assert.ok(keys[0]);
+  assert.equal(keys[0], keys[1]);
+  assert.equal(document.querySelectorAll(".invite-row").length, 1);
+  now += 86400000;
+  await act(async () => {
+    window.dispatchEvent(new window.Event("focus"));
+  });
+  assert.equal(document.querySelectorAll(".invite-row").length, 0);
+  await fill("test@example.com");
+  await submit();
+  assert.equal(keys.length, 3);
+  assert.notEqual(keys[1], keys[2]);
+});

@@ -1219,3 +1219,76 @@ button:disabled {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
+.team-page form {
+  margin: 28px 0 15px;
+  padding: clamp(16px, 3vw, 28px);
+  border-radius: 20px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.team-page h1 + p,
+.team-page form > p {
+  margin-top: 9px;
+}
+.invite-entry,
+.invite-heading,
+.invite-row,
+.invite-row p,
+.invite-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.invite-entry button {
+  white-space: nowrap;
+  padding: 12px 20px;
+}
+.invite-heading,
+.invite-row {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding: 14px 0;
+}
+.invite-heading {
+  margin-top: 20px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.invite-empty {
+  flex-direction: column;
+  color: var(--muted);
+  padding: 40px 0;
+}
+.invite-row {
+  font-size: 14px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.invite-row p {
+  margin-top: 4px;
+  gap: 6px;
+  font-size: 13px;
+}
+.invite-row button,
+.invite-heading button {
+  padding: 9px 12px;
+  border-radius: 10px;
+  color: var(--link);
+}
+.invite-row button:hover,
+.invite-heading button:hover {
+  background: var(--panel);
+}
+.invite-row .danger {
+  background: #b52b40;
+  color: white;
+}
+.invite-row .danger:hover {
+  background: #922035;
+}
+@media (max-width: 600px) {
+  .invite-entry {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

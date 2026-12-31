@@ -254,9 +254,9 @@ Paths are relative to `/api/v1`. The success column names the schema in [openapi
 
 | Method and path | Purpose | Success |
 |---|---|---|
-| `GET /invitations` | Inspect invitations | 200 InvitePage |
-| `POST /invitations` | Issue creator invitation | 201 Invite |
-| `DELETE /invitations/{id}` | Revoke invitation | 204  |
+| `GET /invitations` | List pending creator invitations, newest ID first. All three invitation routes require the current admin’s X-Profile-Id | 200 InvitePage |
+| `POST /invitations` | Issue a single-use 24-hour creator invitation via the private local mailbox. Reuse Idempotency-Key when retrying the same submission. HTTP 409 DELIVERY_IN_PROGRESS means retry after delivery. INVITATION_PENDING means another invitation already exists for the address. | 201 Invite |
+| `DELETE /invitations/{id}` | Revoke pending creator invitation | 204  |
 | `GET /admin/users` | List accounts without private content | 200 UserPage |
 | `POST /admin/users/{id}/status` | Disable or re-enable a member | 200 User |
 | `POST /admin/users/{id}/revoke-sessions` | End all member sessions | 204  |

@@ -25,6 +25,7 @@ import {
 import { Theme, Logo } from "../ui";
 import { post, type User } from "../session";
 import { Security } from "./security";
+import { Team } from "./team";
 import { Profile } from "./profile";
 import { Film } from "./film";
 const ideas = ["Product reveal", "Ocean documentary", "Excel tutorial"];
@@ -65,13 +66,21 @@ export function Workspace({
   useEffect(() => {
     const sync = () => {
       const tab = window.location.hash.slice(1);
-      setSettings(tab === "profile" || tab === "security" ? tab : "");
+      setSettings(
+        tab === "profile" ||
+          tab === "security" ||
+          (tab === "team" && user.role === "admin")
+          ? tab
+          : "",
+      );
     };
     sync();
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
-  }, []);
-  function navigate(tab: "profile" | "security" | "home") {
+  }, [user.role]);
+  const activePage =
+    settings === "team" ? "Team" : settings ? "Settings" : "Home";
+  function navigate(tab: "team" | "profile" | "security" | "home") {
     setSettings(tab === "home" ? "" : tab);
     setMenu("");
     setDrawer(false);
@@ -145,7 +154,7 @@ export function Workspace({
             <Menu size={20} />
           </button>
           <Logo />
-          <span>{settings ? "Settings" : "Home"}</span>
+          <span>{activePage}</span>
         </div>
         <div ref={tools} className="inline-tools">
           <button
@@ -246,12 +255,11 @@ export function Workspace({
                 title={name}
                 key={name}
                 aria-label={name}
-                aria-current={
-                  name === (settings ? "Settings" : "Home") ? "page" : undefined
-                }
+                aria-current={name === activePage ? "page" : undefined}
                 onClick={() => {
                   setDrawer(false);
-                  if (name === "Home" || name === "Settings")
+                  if (name === "Team") navigate("team");
+                  else if (name === "Home" || name === "Settings")
                     navigate(name === "Settings" ? "profile" : "home");
                   else setPanel(name);
                 }}
@@ -266,7 +274,9 @@ export function Workspace({
           {(error || sessionError) && (
             <p role="alert">{error || sessionError}</p>
           )}
-          {settings ? (
+          {settings === "team" && user.role === "admin" ? (
+            <Team id={user.id} demo={demo} />
+          ) : settings ? (
             <div className="profile-page">
               <h1>Settings</h1>
               <div className="profile-tabs">

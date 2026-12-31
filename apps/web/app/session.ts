@@ -31,15 +31,26 @@ function notifyTabs(key: "forma-login" | "forma-logout") {
     // Storage is optional. Other tabs also revalidate on focus.
   }
 }
-async function write(path: string, body: object, profileId?: string) {
+async function write(
+  path: string,
+  body: object,
+  profileId?: string,
+  key?: string,
+) {
   const { csrfToken } = await data(
     await fetch(base + "/auth/csrf", { cache: "no-store" }),
   );
   const response = await fetch(base + path, {
-    method: path === "/me" ? "PATCH" : "POST",
+    method:
+      path === "/me"
+        ? "PATCH"
+        : path.startsWith("/invitations/")
+          ? "DELETE"
+          : "POST",
     headers: {
       "Content-Type": "application/json",
       "X-CSRF-Token": csrfToken,
+      ...(key ? { "Idempotency-Key": key } : {}),
       ...(profileId ? { "X-Profile-Id": profileId } : {}),
     },
     body: JSON.stringify(body),
@@ -99,10 +110,44 @@ export async function changePassword(
   });
   notifyTabs("forma-logout");
 }
-async function accountWrite(path: string, id: string, body: object) {
-  const save = () => write(path, body, id);
+async function accountWrite(
+  path: string,
+  id: string,
+  body: object,
+  key?: string,
+) {
+  const save = () => write(path, body, id, key);
   const submit = () =>
     navigator.locks ? navigator.locks.request("forma-post", save) : save();
+  return withAccount(id, submit);
+}
+export type Invitation = { id: string; email: string; expiresAt: string };
+export function invitations(
+  id: string,
+  cursor = "",
+): Promise<{ items: Invitation[]; nextCursor?: string }> {
+  return withAccount(id, async () =>
+    data(
+      await fetch(
+        base +
+          "/invitations" +
+          (cursor ? "?cursor=" + encodeURIComponent(cursor) : ""),
+        { cache: "no-store", headers: { "X-Profile-Id": id } },
+      ),
+    ),
+  );
+}
+export function inviteCreator(
+  id: string,
+  email: string,
+  key: string,
+): Promise<Invitation> {
+  return accountWrite("/invitations", id, { email }, key);
+}
+export function revokeInvitation(id: string, inviteId: string) {
+  return accountWrite("/invitations/" + encodeURIComponent(inviteId), id, {});
+}
+async function withAccount<T>(id: string, submit: () => Promise<T>) {
   try {
     return await submit();
   } catch (error) {

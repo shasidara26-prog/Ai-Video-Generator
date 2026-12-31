@@ -1,9 +1,15 @@
+import type { InviteDelivery } from "./invitations.ts";
 import express from "express";
 
 import { authRouter, type ResetDelivery } from "./auth.ts";
 export function createApp(
   database: () => "disabled" | "connected" | "unavailable",
-  auth?: { secret: string; origin: string; deliverReset?: ResetDelivery },
+  auth?: {
+    secret: string;
+    origin: string;
+    deliverReset?: ResetDelivery;
+    deliverInvite?: InviteDelivery;
+  },
 ) {
   const app = express();
   app.disable("x-powered-by");
@@ -18,7 +24,12 @@ export function createApp(
     app.use(
       "/api/v1",
       express.json({ limit: "8kb" }),
-      authRouter(auth.secret, auth.origin, auth.deliverReset),
+      authRouter(
+        auth.secret,
+        auth.origin,
+        auth.deliverReset,
+        auth.deliverInvite,
+      ),
     );
   else
     app.use(["/api/v1/auth", "/api/v1/me"], (_req, res) => {

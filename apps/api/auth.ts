@@ -1,3 +1,4 @@
+import { invitationRoutes, type InviteDelivery } from "./invitations.ts";
 import { resetLifetime } from "./reset-mail.ts";
 import {
   Router,
@@ -119,6 +120,7 @@ export function authRouter(
   secret: string,
   origin: string,
   deliverReset?: ResetDelivery,
+  deliverInvite?: InviteDelivery,
 ) {
   if (secret.length < 32)
     throw Error("AUTH_SECRET must contain at least 32 characters");
@@ -150,7 +152,7 @@ export function authRouter(
     res.cookie(name("csrf"), csrfToken, cookie).json({ csrfToken });
   });
   router.use((req, res, next) => {
-    if (req.method !== "POST" && req.method !== "PATCH") return next();
+    if (!["POST", "PATCH", "DELETE"].includes(req.method)) return next();
     const token = get(req, "csrf");
     if (
       req.get("origin") !== origin ||
@@ -280,6 +282,7 @@ export function authRouter(
       input.success &&
       (await Invitation.findOne({
         tokenDigest: digest(input.data.token),
+        delivering: { $ne: true },
         expiresAt: { $gt: new Date() },
       }));
     if (!invite) return fail(res, 410, "INVITATION_INVALID");
@@ -293,6 +296,7 @@ export function authRouter(
     if (
       !(await Invitation.exists({
         tokenDigest,
+        delivering: { $ne: true },
         expiresAt: { $gt: new Date() },
       }))
     )
@@ -301,7 +305,11 @@ export function authRouter(
     const passwordHash = await hashPassword(password);
     const result = await mongoose.connection.transaction(async (tx) => {
       const invitation = await Invitation.findOneAndDelete(
-        { tokenDigest, expiresAt: { $gt: new Date() } },
+        {
+          tokenDigest,
+          delivering: { $ne: true },
+          expiresAt: { $gt: new Date() },
+        },
         { session: tx },
       );
       if (!invitation) return;
@@ -342,6 +350,20 @@ export function authRouter(
       }));
     return session && account(session.userId, session.epoch);
   }
+  router.use(
+    "/invitations",
+    async (req, res, next) => {
+      const current = await currentAccount(req);
+      if (!current) return invalid(res);
+      if (current.user.role !== "admin")
+        return fail(res, 403, "ADMIN_REQUIRED");
+      if (req.get("X-Profile-Id") !== current.user.id)
+        return fail(res, 409, "ACCOUNT_CHANGED");
+      res.locals.adminId = current.user.id;
+      next();
+    },
+    invitationRoutes(origin, deliverInvite),
+  );
   router.get("/me", async (req, res) => {
     const current = await currentAccount(req);
     if (!current) return invalid(res);

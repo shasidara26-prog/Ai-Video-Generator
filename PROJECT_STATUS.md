@@ -1,6 +1,6 @@
 # AI Video Generator — project status and handoff
 
-**Start here when continuing work in another editor or AI session.** The signed-in studio uses the approved Screening Room dashboard. F20 My Profile, F21 Change password and F22 Forgot and reset password are implemented on develop. The video planner still runs separately on the command line. No release has been deployed as part of this work.
+**Start here when continuing work in another editor or AI session.** The signed-in studio uses the approved Screening Room dashboard. F22 Forgot and reset password is on develop. F23 admin invitation management is approved for develop. The video planner still runs separately on the command line. No release has been deployed as part of this work.
 
 **Feature workflow** — Verify each feature, update this handoff and commit separately after user approval. Push approved work to develop.
 
@@ -11,7 +11,7 @@
 | Area | Current behavior | Code to start with |
 | --- | --- | --- |
 | Homepage | Next.js and Tailwind serve a white homepage with a looping muted reel, expanded player and sample gallery. Forma is a placeholder name. | [Homepage](apps/web/app/page.tsx) |
-| Identity | Local invitations, registration with an owner workspace, Argon2id passwords, login, rotating JWT cookies, logout and authenticated profile updates, password changes and local reset links. | [Routes](apps/api/auth.ts) · [Models](apps/api/identity.ts) · [Setup](README.md#local-sign-in) |
+| Identity | Admin creator invitations with local delivery, registration with an owner workspace, Argon2id passwords, login, rotating JWT cookies, logout and authenticated profile updates, password changes and local reset links. | [Routes](apps/api/auth.ts) · [Models](apps/api/identity.ts) · [Setup](README.md#local-sign-in) |
 | Studio | Screening Room supports previewing a brief, animated artwork, sample playback, navigation, profile and sign-out. No project data is saved yet. Light and dark themes cover home, access, studio and diagnostics. | [Studio](apps/web/app/studio/page.tsx) · [Forms](apps/web/app/auth-form.tsx) |
 | API and diagnostics | Express exposes `GET /api/v1/health`. The Next.js proxy serves the same path. `/status` shows the API and MongoDB state using TanStack Query and Redux Toolkit. Disabled MongoDB is expected in lightweight mode. | [API](apps/api/app.ts) · [Status](apps/web/app/status/page.tsx) |
 | Local services | Optional Mongoose connection, single-node MongoDB replica set and Redis configuration. The BullMQ worker only answers diagnostic pings. | [Compose](compose.yaml) · [Worker](apps/worker/main.ts) · [Configuration](packages/runtime/index.ts) |
@@ -19,7 +19,7 @@
 | Narration | Approved CLI drafts can request ElevenLabs MP3s, character timings and cue frames. Files and validated cache entries stay under ignored `outputs/`. | [Narration instructions](README.md#live-generation) |
 | Rendering | Solar and Excel use separate sample renderers. The sample MP4s demonstrate the visual target. | [Solar](samples/solar/reel.py) · [Excel](samples/vba-test/render.py) |
 
-**Still planned** — Invitation administration, production reset email, saved projects and revisions, the web editor, API generation jobs, Socket.IO progress, a shared Remotion preview and export renderer, media checks, private R2 storage, Instagram connection, publishing, calendar and recurring jobs. The API and database documents describe the target. Check the implementation table before assuming an endpoint exists.
+**Still planned** — Member role controls, production reset email, saved projects and revisions, the web editor, API generation jobs, Socket.IO progress, a shared Remotion preview and export renderer, media checks, private R2 storage, Instagram connection, publishing, calendar and recurring jobs. The API and database documents describe the target. Check the implementation table before assuming an endpoint exists.
 
 **Pilot scope** — Internal team, English educational videos, portrait 9:16, 30/45/60 seconds. Keep other video types possible. Domain purchase, final branding, pricing and subscriptions are deferred.
 
@@ -32,9 +32,9 @@
 
 ## Next proposed work
 
-Start F23 admin invitation management, followed by role controls. See the [local recovery instructions](README.md#local-password-recovery) for F22.
+Next build F24 member and role controls. See the [local recovery instructions](README.md#local-password-recovery) for F22.
 
-For Phase 2, add an authenticated workspace-scoped project API and connect the studio brief. Verify that two accounts cannot read or change each other's drafts. Reconcile the [API contract](docs/openapi.json) and [identity design](docs/DB_DESIGN.md#identity-and-workspace-controls) with the local pilot. Each user owns one workspace, redemption consumes the invitation, and each session family stores the current refresh digest plus its predecessor for race detection. Invitation preview uses POST /api/v1/auth/invitation. Admin invitation UI, shared memberships, production email and deployment remain open.
+For Phase 2, add an authenticated workspace-scoped project API and connect the studio brief. Verify that two accounts cannot read or change each other's drafts. Reconcile the [API contract](docs/openapi.json) and [identity design](docs/DB_DESIGN.md#identity-and-workspace-controls) with the local pilot. Each user owns one workspace, redemption consumes the invitation, and each session family stores the current refresh digest plus its predecessor for race detection. Invitation preview uses POST /api/v1/auth/invitation. Shared memberships, production email and deployment remain open.
 
 Refer to the [PRD](docs/PRD.md), [system design](docs/SYSTEM_DESIGN.md) and [pipeline strategy](docs/PIPELINE_STRATEGY.md) for the broader sequence.
 
@@ -108,3 +108,17 @@ The person or AI preparing the push updates this file as part of the change. Ref
 - Invalid email input now gets a validation error. POST /api/v1/auth/validate-reset checks eligibility without consuming the link. New fragments clear the form and trigger revalidation. Only a matching session triggers cookie removal and a logout notification. Reset still revokes all sessions of the recovered account.
 - Passed pnpm check, pnpm test (20 backend, planner and mailbox tests plus 3 React tests), pnpm test:auth, pnpm build and git diff --check. Isolated MongoDB covered overlapping deliveries, a different signed-in account, expiration, replay and throttling. Headless Chrome used two separate contexts with a disposable API database and mailbox. Verified invalid email and link handling, a successful mobile-width dark theme reset, loss of access in the other session, rejection of the used link and sign-in with the new password. No existing credentials changed.
 - F22 approved for develop. Production email remains pending. Next implement admin-only creator invitations, listing and revocation.
+
+### 2026-12-30 · F23 creator invitations · local on develop
+
+- Verified F22 commit `c62e654` on origin/develop. F23 remains uncommitted. The [Team screen](http://127.0.0.1:3000/studio#team) lets admins create, list and revoke pending creator invitations. The [preview](http://127.0.0.1:3000/studio-preview#team) uses only component state. See apps/api/invitations.ts, apps/web/app/studio/team.tsx and [local setup](README.md#creator-invitations).
+- Private delivery uses .local/invite-mail/ with 24-hour expiry. No external mail. The pending list excludes CLI admin invitations. Acceptance creates a separate workspace. Historical invitation reporting and shared projects remain outside this pilot.
+- Passed TypeScript, lint, 23 automated tests, isolated MongoDB authentication and invitation tests, production build and whitespace checks. Chrome verified preview creation and revocation in desktop light and mobile dark themes. A temporary admin and isolated database verified login, private mailbox delivery, persistence after reload, revocation and rejection of the revoked link. No existing account changed.
+- Next review F23, then commit only after approval. Continue Phase 1 with member and role controls.
+
+### 2026-12-31 · F23 review fixes · local on develop
+
+- Invitations stay hidden and cannot be redeemed during delivery. A concurrent retry receives 409 DELIVERY_IN_PROGRESS. A successful retry reuses the original invitation. Delivery failure removes the reservation and receipt. Competing email inserts are checked against the winning transaction.
+- Team retains the retry key for an unchanged submission in the mounted form. Expired rows disappear at expiry or on focus. Both the browser and API use packages/runtime/email.ts for validation. Correcting an invalid address clears the error immediately.
+- Passed pnpm check, pnpm test (20 backend and planner tests plus 4 React tests), isolated MongoDB authentication integration, pnpm build and whitespace checks. Added overlapping successful and failed delivery tests, simultaneous email requests and a lost-response retry test. Chrome verified invalid email feedback, expiry and reinviting with a simulated 24-hour advance in the desktop and 320px dark preview. No live invitations were created.
+- F23 approved for develop. Next implement F24 member administration. A process interruption during local delivery can leave a reservation until its 24-hour expiry. Production delivery and recovery of interrupted jobs remain pending.

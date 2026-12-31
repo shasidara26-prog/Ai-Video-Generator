@@ -1,4 +1,4 @@
-import { localResetMailbox } from "./reset-mail.ts";
+import { localMailboxDelivery } from "./reset-mail.ts";
 import { prepareIdentity } from "./identity.ts";
 import { apiConfig } from "@video/runtime";
 import mongoose from "mongoose";
@@ -23,7 +23,7 @@ const localMailbox =
   /^mongodb:\/\/(127\.0\.0\.1|localhost):\d+\//.test(MONGODB_URI ?? "");
 const deliverReset =
   localMailbox && process.env.AUTH_SECRET
-    ? await localResetMailbox(
+    ? await localMailboxDelivery(
         new URL("../../.local/reset-mail/", import.meta.url),
       )
     : undefined;
@@ -39,6 +39,12 @@ const app = createApp(
         secret: process.env.AUTH_SECRET,
         origin,
         deliverReset,
+        deliverInvite: localMailbox
+          ? await localMailboxDelivery(
+              new URL("../../.local/invite-mail/", import.meta.url),
+              86400000,
+            )
+          : undefined,
       }
     : undefined,
 );

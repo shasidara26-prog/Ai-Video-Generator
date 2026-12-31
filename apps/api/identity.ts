@@ -1,6 +1,6 @@
 import { argon2, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { Schema, model } from "mongoose";
-import { z } from "zod";
+import { email } from "../../packages/runtime/email.ts";
 
 const required = { type: String, required: true } as const;
 const expiresAt = { type: Date, required: true, expires: 0 } as const;
@@ -36,6 +36,8 @@ export const Invitation = model(
     {
       emailNormalized: { ...required, unique: true },
       tokenDigest: { ...required, unique: true },
+      invitedBy: Schema.Types.ObjectId,
+      delivering: Boolean,
       role: { ...required, enum: ["admin", "creator"] },
       expiresAt,
     },
@@ -75,16 +77,26 @@ oneTimeToken.index(
 );
 export const OneTimeToken = model("OneTimeToken", oneTimeToken);
 
+export const InviteReceipt = model(
+  "InviteReceipt",
+  new Schema({
+    requestId: { ...required, unique: true },
+    emailNormalized: required,
+    invitationId: { type: Schema.Types.ObjectId, required: true },
+    expiresAt,
+  }),
+);
 export async function prepareIdentity() {
   await Promise.all([
     User.init(),
     Invitation.init(),
+    InviteReceipt.init(),
     Workspace.init(),
     Session.init(),
     OneTimeToken.init(),
   ]);
 }
-export const email = z.string().trim().toLowerCase().max(254).email();
+export { email };
 export const digest = (token: string) =>
   createHash("sha256").update(token).digest("hex");
 export const randomToken = () => randomBytes(32).toString("base64url");
@@ -97,6 +109,7 @@ export async function invite(address: string, role: "creator" | "admin") {
     { emailNormalized },
     {
       role,
+      delivering: false,
       tokenDigest: digest(token),
       expiresAt: new Date(Date.now() + 86400000),
     },

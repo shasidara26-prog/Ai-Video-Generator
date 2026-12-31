@@ -1,3 +1,4 @@
+import type { ProjectInput } from "../../../packages/runtime/project";
 export type User = {
   id: string;
   email: string;
@@ -195,4 +196,18 @@ export function manageMember(
     revoke ? {} : { status: action, reason },
     key,
   );
+}
+
+export function createProject(
+  id: string,
+  input: ProjectInput,
+  key: string,
+): Promise<{
+  id: string;
+  title: string;
+  revision: number;
+  state: "draft";
+  updatedAt: string;
+}> {
+  return accountWrite("/projects", id, input, key);
 }

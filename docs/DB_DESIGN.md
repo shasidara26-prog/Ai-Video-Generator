@@ -48,7 +48,7 @@ This diagram highlights the main reads and writes. The collection dictionary bel
 | Beat | component Key, componentVersion I, props typed by registry, before S, after S, transition enum, cues [Cue]. No executable values. |
 | Scene | id Key, objective S, narration S, claimIds [Key], assetIds [ID], beats [Beat]. Array order defines playback. IDs remain stable when reordered. |
 | Brand | name S, logoId ID optional, colors [S], font Key from catalog. Copy resolved settings into the revision. |
-| Settings | targetSeconds 30, 45 or 60, style enum, voiceId Key, subtitles B, brandKitId and musicAssetId optional IDs. No music by default. |
+| Settings | aspectRatio 9:16 (default), 16:9 or 1:1, targetSeconds 30, 45 or 60, style enum, voiceId Key, subtitles B, brandKitId and musicAssetId optional IDs. No music by default. |
 | Brief | inputType topic or text, content S, audience S, sources [Source], settings Settings. Keep original user text separate from the generated script. |
 | Finding | id Key, kind enum, subjectId Key, state enum, message S, blocking B. Reviewer decisions retain the original finding ID. |
 | Rule | localTime HH:mm, zone IANA string, startDate and optional endDate as local YYYY-MM-DD strings, weekdays [Key] unique. |
@@ -78,7 +78,7 @@ This diagram highlights the main reads and writes. The collection dictionary bel
 
 | Collection | Fields beyond shared schema | Indexes and constraints |
 |---|---|---|
-| projects | W, title S, revision I, state Key, thumbnailId? ID, currentBuildId? ID, currentExportId? ID, deletedAt? D | (W, -updatedAt, -_id), (W, state, -updatedAt, -_id). Current pointers must match head. |
+| projects | W, creationKey S, creationDigest S, title S, revision I, state Key, thumbnailId? ID, currentBuildId? ID, currentExportId? ID, deletedAt? D | U(W, creationKey), (W, -updatedAt, -_id), (W, state, -updatedAt, -_id). Current pointers must match head. |
 | videoVersions | W, projectId ID, revision I, parentRevision? I, brief Brief, objective? S, claims [Claim], scenes [Scene], brand? Brand, planDigest S, model? Key, promptVersion? Key, originJobId? ID | U(W, projectId, revision), U(W, originJobId) P present. Immutable. Store empty initial snapshot at revision 1. |
 | reviews | W, projectId ID, revision I, round I, fingerprint S, findings [Finding], decisions [findingId, decision, note, sourceIds, actorId, at], narrationAllowed B, publishAllowed B | U(W, projectId, revision, -round). Append a bounded new round after a decision. Never erase original evidence. |
 | approvals | W, purpose narration or publication, projectId ID, revision I, fingerprint S, actorType creator or automation, automationId? ID, policyVersion? I, postId? ID, binding? Binding, approvedAt D, revokedAt? D, reason? S | (W, projectId, revision, purpose), U(W, postId) P publication and no revokedAt. Publication requires exact binding. |

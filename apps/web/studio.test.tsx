@@ -90,14 +90,11 @@ test("workspace preserves same-user drafts, clears on account switch, signs out 
   await act(async () => root.render(<Studio />));
   await click("Templates");
   await click("Product reveal");
-  await click("Generate draft");
+  await click("Create project");
   await act(async () => {
     window.dispatchEvent(new window.Event("focus"));
   });
-  assert.equal(
-    document.querySelector("article p")?.textContent,
-    "Product reveal",
-  );
+  assert.equal(document.querySelector("textarea")?.value, "Product reveal");
   await click("Alice");
   await click("My profile");
   assert.match(document.body.textContent, /Alice@example.com/);
@@ -462,3 +459,157 @@ test("Members rejects invalid reasons and shows current access after a lost resp
   assert.ok(button("Disable Lee (one@example.com)"));
   assert.equal(document.querySelector("[role=alert]"), null);
 });
+
+test("project protects edits, limits inputs and previews without requests", async (t) => {
+  const { click, render, fill, window } = await projectWorkspace(t);
+  const network = t.mock.method(globalThis, "fetch", async () => {
+    throw Error("unexpected request");
+  });
+  await render("preview", true);
+  const brief = document.querySelector("textarea")!;
+  assert.equal(brief.maxLength, 20000);
+  await fill(brief, "a".repeat(20000));
+  assert.match(document.body.textContent, /20,000/);
+  await click("Create project");
+  assert.equal(
+    document.querySelector(".project-cover strong")?.textContent,
+    "Untitled project",
+  );
+  const confirm = t.mock.method(window, "confirm", () => false);
+  await fill(document.querySelector(".project-page input")!, "Test");
+  await click("Paste text");
+  await click("30s");
+  for (let i = 0; i < 10; i++) await click("Add source");
+  assert.equal(
+    document.querySelector<HTMLButtonElement>(".add-source")!.disabled,
+    true,
+  );
+  const excerpts = document.querySelectorAll<HTMLTextAreaElement>(
+    ".source-entry textarea",
+  );
+  assert.equal(excerpts.length, 10);
+  assert.equal(excerpts[1].maxLength, 8000);
+  assert.match(excerpts[1].labels![0].textContent, /Source 2 excerpt/);
+  await click("Cancel");
+  await click("Home");
+  assert.equal(confirm.mock.callCount(), 2);
+  assert.equal(document.querySelectorAll(".source-entry").length, 10);
+  assert.equal(
+    document.querySelector<HTMLTextAreaElement>("#project-brief")!.value.length,
+    20000,
+  );
+  await act(async () => {
+    window.location.hash = "profile";
+    window.dispatchEvent(new window.Event("hashchange"));
+  });
+  assert.equal(window.location.hash, "#create-project");
+  assert.ok(document.querySelector(".project-page"));
+  for (let i = 10; i > 0; i--) await click("Remove source " + i);
+  await click("Create project");
+  assert.match(document.body.textContent, /Preview complete/);
+  assert.equal(network.mock.callCount(), 0);
+});
+
+test("lost project response survives account change and remount with the same key and payload", async (t) => {
+  const { click, render, fill, window } = await projectWorkspace(t);
+  const writes: { key: string | null; body: string }[] = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/csrf")) return Response.json({ csrfToken: "test" });
+      assert.ok(url.endsWith("/projects"));
+      writes.push({
+        key: new Headers(init?.headers).get("Idempotency-Key"),
+        body: String(init?.body),
+      });
+      if (writes.length === 1) throw Error("lost");
+      return Response.json({ title: "Rainbows" }, { status: 201 });
+    },
+  );
+  await render("Alice");
+  await click("Projects");
+  await fill(document.querySelector(".project-page input")!, "Rainbows");
+  await fill(document.querySelector("#project-brief")!, "  ");
+  await click("Create project");
+  assert.match(document.body.textContent, /Video brief is required/);
+  await fill(document.querySelector("#project-brief")!, "Light");
+  await click("Add source");
+  await fill(document.querySelector(".source-entry input")!, "Notes");
+  await fill(document.querySelector(".source-entry textarea")!, "A prism");
+  await click("60s");
+  await click("Create project");
+  assert.match(document.body.textContent, /confirm the save/);
+  assert.ok(writes[0].key);
+  await render("Bob");
+  assert.equal(
+    document.querySelector<HTMLInputElement>(".project-page input")!.value,
+    "",
+  );
+  await render("Alice");
+  assert.equal(
+    document.querySelector<HTMLTextAreaElement>(".source-entry textarea")!
+      .value,
+    "A prism",
+  );
+  await click("Create project");
+  assert.deepEqual(writes[1], writes[0]);
+  assert.match(document.body.textContent, /Project created/);
+  assert.equal(window.sessionStorage.length, 0);
+});
+
+async function projectWorkspace(t: import("node:test").TestContext) {
+  const { window } = new JSDOM('<div id="root"></div>', {
+    url: "http://localhost/studio",
+  });
+  Object.assign(globalThis, {
+    window,
+    document: window.document,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const { createRoot } = await import("react-dom/client");
+  const { Workspace } = await import("./app/studio/workspace");
+  const root = createRoot(document.querySelector("#root")!);
+  t.after(async () => {
+    await act(async () => root.unmount());
+    window.close();
+  });
+  return {
+    window,
+    render: (id: string, demo = false) =>
+      act(async () =>
+        root.render(
+          <Workspace
+            key={id}
+            demo={demo}
+            sessionError=""
+            user={{
+              id,
+              displayName: id,
+              email: id + "@example.com",
+              role: "creator",
+              zone: "UTC",
+              emailReminders: false,
+            }}
+          />,
+        ),
+      ),
+    click: (name: string) =>
+      act(async () => {
+        const button = Array.from(document.querySelectorAll("button")).find(
+          (b) =>
+            (b.getAttribute("aria-label") || b.textContent.trim()) === name,
+        );
+        assert.ok(button, name);
+        button.click();
+      }),
+    fill: (el: HTMLInputElement | HTMLTextAreaElement, value: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(
+          Object.getPrototypeOf(el),
+          "value",
+        )!.set!.call(el, value);
+        el.dispatchEvent(new window.Event("input", { bubbles: true }));
+      }),
+  };
+}

@@ -1124,6 +1124,15 @@
             "name": "Idempotency-Key",
             "in": "header",
             "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,128}$"
+            },
+            "required": true
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "schema": {
               "type": "string"
             },
             "required": true
@@ -1148,9 +1157,6 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Failure"
-          },
           "400": {
             "$ref": "#/components/responses/Failure"
           },
@@ -1166,6 +1172,9 @@
           "409": {
             "$ref": "#/components/responses/Failure"
           },
+          "413": {
+            "$ref": "#/components/responses/Failure"
+          },
           "422": {
             "$ref": "#/components/responses/Failure"
           },
@@ -1173,6 +1182,9 @@
             "$ref": "#/components/responses/Failure"
           },
           "503": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "default": {
             "$ref": "#/components/responses/Failure"
           }
         },
@@ -1185,10 +1197,12 @@
                 "type": "object",
                 "properties": {
                   "title": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
                   },
                   "brief": {
-                    "$ref": "#/components/schemas/Brief"
+                    "$ref": "#/components/schemas/CreateProjectBrief"
                   }
                 },
                 "additionalProperties": false,
@@ -1199,7 +1213,8 @@
               }
             }
           }
-        }
+        },
+        "description": "F25 saves a private draft for the signed-in creator or admin. Pilot voices are Brian (nPczCjzI2devNBz1zQrb) and none. Music and brand assets are deferred."
       }
     },
     "/projects/{id}": {
@@ -7742,6 +7757,15 @@
           },
           "brandKitId": {
             "$ref": "#/components/schemas/Id"
+          },
+          "aspectRatio": {
+            "type": "string",
+            "enum": [
+              "9:16",
+              "16:9",
+              "1:1"
+            ],
+            "default": "9:16"
           }
         },
         "additionalProperties": false,
@@ -7759,7 +7783,8 @@
             "$ref": "#/components/schemas/Id"
           },
           "source": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 500
           },
           "excerpt": {
             "type": "string",
@@ -7920,10 +7945,12 @@
           },
           "content": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 20000
           },
           "audience": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 100
           },
           "sources": {
             "type": "array",
@@ -9650,6 +9677,102 @@
           "displayName",
           "role",
           "status"
+        ]
+      },
+      "CreateProjectBrief": {
+        "type": "object",
+        "properties": {
+          "inputType": {
+            "type": "string",
+            "enum": [
+              "topic",
+              "text"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          },
+          "audience": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[\\w-]{1,100}$"
+                },
+                "source": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "minLength": 1
+                },
+                "excerpt": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 8000
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "source",
+                "excerpt"
+              ]
+            },
+            "maxItems": 10
+          },
+          "settings": {
+            "type": "object",
+            "properties": {
+              "targetSeconds": {
+                "$ref": "#/components/schemas/Duration"
+              },
+              "style": {
+                "$ref": "#/components/schemas/Style"
+              },
+              "voiceId": {
+                "type": "string",
+                "enum": [
+                  "nPczCjzI2devNBz1zQrb",
+                  "none"
+                ]
+              },
+              "subtitles": {
+                "type": "boolean"
+              },
+              "aspectRatio": {
+                "type": "string",
+                "enum": [
+                  "9:16",
+                  "16:9",
+                  "1:1"
+                ],
+                "default": "9:16"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "targetSeconds",
+              "style",
+              "voiceId",
+              "subtitles"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "inputType",
+          "content",
+          "audience",
+          "sources",
+          "settings"
         ]
       }
     },

@@ -1,6 +1,6 @@
 # AI Video Generator — project status and handoff
 
-**Start here when continuing work in another editor or AI session.** The signed-in studio uses the approved Screening Room dashboard. Phase 1 dashboard and account management (F17–F24) are implemented for the local pilot. F24 is approved for develop. Phase 2 has not started. The video planner still runs separately on the command line. No release has been deployed as part of this work.
+**Start here when continuing work in another editor or AI session.** The signed-in studio uses the approved Screening Room dashboard. Phase 1 dashboard and account management (F17–F24) are implemented for the local pilot. Phase 1 is approved. Phase 2 F25 Create Project is complete and approved for develop. The video planner still runs separately on the command line. No release has been deployed as part of this work.
 
 **Feature workflow** — Verify each feature, update this handoff and commit separately after user approval. Push approved work to develop.
 
@@ -12,14 +12,14 @@
 | --- | --- | --- |
 | Homepage | Next.js and Tailwind serve a white homepage with a looping muted reel, expanded player and sample gallery. Forma is a placeholder name. | [Homepage](apps/web/app/page.tsx) |
 | Identity | Admin-managed creator access, local creator invitations, registration with an owner workspace, Argon2id passwords, login, rotating JWT cookies, logout and authenticated profile updates, password changes and local reset links. | [Routes](apps/api/auth.ts) · [Models](apps/api/identity.ts) · [Setup](README.md#local-sign-in) |
-| Studio | Screening Room supports previewing a brief, animated artwork, sample playback, navigation, profile and sign-out. No project data is saved yet. Light and dark themes cover home, access, studio and diagnostics. | [Studio](apps/web/app/studio/page.tsx) · [Forms](apps/web/app/auth-form.tsx) |
+| Studio | Screening Room supports previewing a brief, animated artwork, sample playback, navigation, profile and sign-out. Create project transfers dashboard settings into a private draft and saves the first revision in MongoDB. [Form](apps/web/app/studio/create-project.tsx) · [Storage](apps/api/projects.ts). Light and dark themes cover home, access, studio and diagnostics. | [Studio](apps/web/app/studio/page.tsx) · [Forms](apps/web/app/auth-form.tsx) |
 | API and diagnostics | Express exposes `GET /api/v1/health`. The Next.js proxy serves the same path. `/status` shows the API and MongoDB state using TanStack Query and Redux Toolkit. Disabled MongoDB is expected in lightweight mode. | [API](apps/api/app.ts) · [Status](apps/web/app/status/page.tsx) |
 | Local services | Optional Mongoose connection, single-node MongoDB replica set and Redis configuration. The BullMQ worker only answers diagnostic pings. | [Compose](compose.yaml) · [Worker](apps/worker/main.ts) · [Configuration](packages/runtime/index.ts) |
 | Planning | CLI accepts fixtures or a topic or brief for Gemini. Zod checks script, storyboard, evidence references and timing cues. Review produces an approval fingerprint. | [CLI](apps/cli/main.ts) · [Planner](packages/planner/index.ts) |
 | Narration | Approved CLI drafts can request ElevenLabs MP3s, character timings and cue frames. Files and validated cache entries stay under ignored `outputs/`. | [Narration instructions](README.md#live-generation) |
 | Rendering | Solar and Excel use separate sample renderers. The sample MP4s demonstrate the visual target. | [Solar](samples/solar/reel.py) · [Excel](samples/vba-test/render.py) |
 
-**Still planned** — Production email delivery, saved projects and revisions, the web editor, API generation jobs, Socket.IO progress, a shared Remotion preview and export renderer, media checks, private R2 storage, Instagram connection, publishing, calendar and recurring jobs. The API and database documents describe the target. Check the implementation table before assuming an endpoint exists.
+**Still planned** — Production email delivery, project library, reopening and editing revisions, the web editor, API generation jobs, Socket.IO progress, a shared Remotion preview and export renderer, media checks, private R2 storage, Instagram connection, publishing, calendar and recurring jobs. The API and database documents describe the target. Check the implementation table before assuming an endpoint exists.
 
 **Pilot scope** — Internal team, English educational videos, portrait 9:16, 30/45/60 seconds. Keep other video types possible. Domain purchase, final branding, pricing and subscriptions are deferred.
 
@@ -32,13 +32,13 @@
 
 ## Next proposed work
 
-Review the Phase 1 pilot before starting Phase 2. The feature history below records earlier milestones and the checks performed as each feature was added.
+Design F26 Project Library in Stitch in light and dark themes. Get design approval before implementing workspace-scoped listing and pagination. The feature history below records earlier milestones and the checks performed as each feature was added.
 
 ## Phase 1 review
 
 | Feature | Completed for the local pilot | Deferred or limited |
 | --- | --- | --- |
-| F17–F19 Dashboard | Responsive Screening Room, theme toggle, animated preview, brief controls and sample playback | Recent work is sample content. Generate draft previews the brief locally. |
+| F17–F19 Dashboard | Responsive Screening Room, theme toggle, animated preview, brief controls and sample playback | Recent work is sample content. Create project opens F25. |
 | F20 My Profile | Save display name, time zone and reminder preference in MongoDB | Reminder delivery is pending. Email and role are read-only. |
 | F21 Change password | Verify current password, validate the replacement and revoke sessions on all devices | No outstanding pilot item identified. |
 | F22 Recovery | Single-use reset links, account isolation, expiry and local mailbox cleanup | [Local delivery](README.md#local-password-recovery) only. |
@@ -47,9 +47,9 @@ Review the Phase 1 pilot before starting Phase 2. The feature history below reco
 
 **Before production** — Configure email delivery and recovery from interrupted jobs. Coordinate throttling and delivery ordering before scaling to multiple API instances. Shared workspaces are outside the pilot scope.
 
-## Phase 2 proposal
+## Phase 2 progress
 
-For Phase 2, add an authenticated workspace-scoped project API and connect the studio brief. Verify that two accounts cannot read or change each other's drafts. Reconcile the [API contract](docs/openapi.json) and [identity design](docs/DB_DESIGN.md#identity-and-workspace-controls) with the local pilot. Each user owns one workspace, redemption consumes the invitation, and each session family stores the current refresh digest plus its predecessor for race detection. Invitation preview uses POST /api/v1/auth/invitation. Shared memberships, production email and deployment remain open.
+F25 implements POST /api/v1/projects. Use /studio#create-project while signed in or /studio-preview#create-project for a local example without saving. The preview uses existing art and recorded narration. Additional formats are stored as preferences only. Listing, reading, editing and generating drafts are still pending. Verify that two accounts cannot read or change each other's drafts. Reconcile the [API contract](docs/openapi.json) and [identity design](docs/DB_DESIGN.md#identity-and-workspace-controls) with the local pilot. Each user owns one workspace, redemption consumes the invitation, and each session family stores the current refresh digest plus its predecessor for race detection. Invitation preview uses POST /api/v1/auth/invitation. Shared memberships, production email and deployment remain open.
 
 Refer to the [PRD](docs/PRD.md), [system design](docs/SYSTEM_DESIGN.md) and [pipeline strategy](docs/PIPELINE_STRATEGY.md) for the broader sequence.
 
@@ -151,3 +151,13 @@ The person or AI preparing the push updates this file as part of the change. Ref
 - Shared validation in packages/runtime/member-reason.ts requires at least five characters after trimming and at most 300 before trimming. Preview and signed-in forms show a counter and reject oversized paste. Accessible action labels identify the creator.
 - Passed pnpm check, 25 automated tests, isolated MongoDB integration, pnpm build and git diff --check. Covered competing admins, reversal and replay, mixed-case routes, reset link invalidation, reason boundaries, lost responses and current status feedback. Chrome verified desktop and mobile-width validation, dark mode, accessible names and automatic redirection in about 7.9 seconds with two disposable accounts. No existing accounts were modified.
 - F24 approved for develop. Next review the Phase 1 local pilot before starting project persistence. No production release or Phase 2 implementation is included.
+
+### 2026-12-31 · develop · F25 Create Project
+
+- Added the light and dark Create project form in [Studio](apps/web/app/studio/create-project.tsx). It accepts a topic or pasted text, audience, optional source excerpts, format, duration, visual style, Brian or no narration and a captions preference. The example cover uses the dashboard alpine image.
+- Added [shared validation](packages/runtime/project.ts) and [MongoDB draft storage](apps/api/projects.ts). An authenticated account creates a project and its first videoVersions snapshot in one transaction. A workspace-scoped key prevents duplicate drafts on retries. Updated API and DB design documents.
+- Passed the production build, Git whitespace check, type checks, ESLint, 20 backend/planner/contract tests, 5 web tests and isolated MongoDB integration including concurrent retries and account isolation. Chrome verified both themes, responsive widths down to 320px, sample playback, preview without writes and signed-in creation with the saved settings and source checked in a temporary database.
+- The dashboard still shows samples. F26 should list private drafts and test account isolation on reads. No AI calls or deployment.
+- F25 review fixes on develop protect unsaved edits on navigation and refresh. An unconfirmed submission stores the validated draft and key in account-specific sessionStorage until success. Reopen Create project in the same tab and resubmit unchanged to recover the receipt. If storage is blocked, retry before leaving. Preview skips this storage and all creation requests.
+- Dashboard and form share the 20,000-character limit. Validation identifies the field, source excerpts have numbered labels, the empty cover says “Untitled project” and the creation contract excludes deferred asset settings.
+- Rechecked TypeScript, ESLint, 21 backend/contract/planner tests, 7 React/session tests, isolated MongoDB integration, Git whitespace and production build. Chrome verified navigation prompts, same-key recovery across reload with simulated API responses and a 320px preview. F25 approved for develop. F26 starts with design review.

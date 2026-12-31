@@ -9,7 +9,7 @@
 The examples omit cookie values. Replace example IDs with values returned by the server. Every numbered step is recoverable after a browser refresh.
 
 1. Fetch `GET /auth/csrf`, sign in, then read `GET /catalog`. Apply the default audience, 45 seconds, animated diagrams, subtitles on and music off. List up to five configured English voices with playable samples and identify unavailable services. Use fallback Brian only when available.
-2. Create a project with `POST /projects`. Its brief stores creator input separately from generated claims. An example request follows.
+2. Create a project with `POST /projects`. Its brief stores creator input separately from generated claims. Send X-Profile-Id with the current account ID, X-CSRF-Token and a stable Idempotency-Key. F25 saves a private draft for either role. The pilot offers Brian or "none" for voiceId and excludes music and brand assets. An example request follows.
 
 ```json
 {
@@ -21,6 +21,7 @@ The examples omit cookie values. Replace example IDs with values returned by the
     "sources": [],
     "settings": {
       "targetSeconds": 30,
+      "aspectRatio": "9:16",
       "style": "animated_diagram",
       "voiceId": "nPczCjzI2devNBz1zQrb",
       "subtitles": true

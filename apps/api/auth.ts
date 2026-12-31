@@ -1,3 +1,5 @@
+import { createDraft } from "./projects.ts";
+import { projectInput } from "../../packages/runtime/project.ts";
 import { memberRoutes } from "./members.ts";
 import { invitationRoutes, type InviteDelivery } from "./invitations.ts";
 import { resetLifetime } from "./reset-mail.ts";
@@ -362,6 +364,19 @@ export function authRouter(
   });
   router.use("/invitations", invitationRoutes(origin, deliverInvite));
   router.use("/admin/users", memberRoutes());
+  router.post("/projects", async (req, res) => {
+    const current = await currentAccount(req);
+    if (!current) return invalid(res);
+    if (req.get("X-Profile-Id") !== current.user.id)
+      return fail(res, 409, "ACCOUNT_CHANGED");
+    const key = req.get("Idempotency-Key");
+    const input = projectInput.safeParse(req.body);
+    if (!key || !/^[\w-]{1,128}$/.test(key) || !input.success)
+      return fail(res, 400, "INVALID_INPUT");
+    const draft = await createDraft(current.workspaceId, key, input.data);
+    if (!draft) return fail(res, 409, "IDEMPOTENCY_CONFLICT");
+    res.status(201).set("ETag", '"1"').json(draft);
+  });
   router.get("/me", async (req, res) => {
     const current = await currentAccount(req);
     if (!current) return invalid(res);

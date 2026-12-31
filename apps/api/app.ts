@@ -21,6 +21,17 @@ export function createApp(
       .json({ status: mongo === "unavailable" ? "degraded" : "ok", mongo });
   });
   if (auth)
+    app.post("/api/v1/projects", express.json({ limit: "768kb" }), ((
+      error,
+      _req,
+      res,
+      next,
+    ) => {
+      if (error.status === 413 || error.status === 400)
+        res.status(error.status).json({ error: { code: "INVALID_INPUT" } });
+      else next(error);
+    }) as express.ErrorRequestHandler);
+  if (auth)
     app.use(
       "/api/v1",
       express.json({ limit: "8kb" }),
@@ -36,6 +47,7 @@ export function createApp(
       [
         "/api/v1/auth",
         "/api/v1/me",
+        "/api/v1/projects",
         "/api/v1/admin/users",
         "/api/v1/invitations",
       ],

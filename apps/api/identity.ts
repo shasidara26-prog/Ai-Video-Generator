@@ -1,3 +1,4 @@
+import { Project, VideoVersion } from "./projects.ts";
 import { argon2, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { Schema, model } from "mongoose";
 import { email } from "../../packages/runtime/email.ts";
@@ -105,6 +106,8 @@ export const MemberAction = model(
 export async function prepareIdentity() {
   await Promise.all([
     User.init(),
+    Project.init(),
+    VideoVersion.init(),
     MemberAction.init(),
     Invitation.init(),
     InviteReceipt.init(),

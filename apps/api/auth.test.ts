@@ -1,3 +1,4 @@
+import { Project, VideoVersion } from "./projects.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -128,6 +129,60 @@ test("auth and account recovery", { timeout: 30000 }, async (t) => {
   assert.equal(profile.role, "admin");
   assert.equal(profile.passwordHash, undefined);
   const headers = { "x-profile-id": profile.id };
+  const draftHeaders = { ...headers, "idempotency-key": randomToken() };
+  const draft = {
+    title: " Alpine light ",
+    brief: {
+      inputType: "topic",
+      content: "Why are the peaks pink?",
+      audience: "Beginners",
+      sources: [{ id: "ref1", source: "Notes", excerpt: "a".repeat(8000) }],
+      settings: {
+        aspectRatio: "9:16",
+        style: "animated_diagram",
+        targetSeconds: 45,
+        voiceId: "none",
+        subtitles: true,
+      },
+    },
+  };
+  assert.equal(
+    (await request("projects", draft, { ...draftHeaders, "x-csrf-token": "" }))
+      .status,
+    403,
+  );
+  for (const bad of [
+    { ...draft, workspaceId: profile.id },
+    { ...draft, title: " " },
+    { ...draft, brief: { ...draft.brief, content: " " } },
+  ]) {
+    assert.equal((await request("projects", bad, draftHeaders)).status, 400);
+  }
+  const saves = await Promise.all([
+    request("projects", draft, draftHeaders),
+    request("projects", draft, draftHeaders),
+  ]);
+  assert.deepEqual(
+    saves.map((r) => r.status),
+    [201, 201],
+  );
+  const receipt = await saves[0].json();
+  assert.deepEqual(await saves[1].json(), receipt);
+  assert.equal(receipt.title, "Alpine light");
+  assert.equal(
+    (await request("projects", { ...draft, title: "Changed" }, draftHeaders))
+      .status,
+    409,
+  );
+  const owner = await Workspace.findOne({ ownerId: profile.id }).orFail();
+  assert.equal(await Project.countDocuments(), 1);
+  assert.equal(await VideoVersion.countDocuments(), 1);
+  const snapshot = await VideoVersion.findOne({
+    workspaceId: owner.id,
+    projectId: receipt.id,
+    revision: 1,
+  }).orFail();
+  assert.deepEqual(snapshot.brief, draft.brief);
   const edits = {
     displayName: "  Maya Patel  ",
     zone: "Asia/Kolkata",
@@ -481,6 +536,18 @@ test("auth and account recovery", { timeout: 30000 }, async (t) => {
   assert.equal((await request(revoke, undefined, headers)).status, 403);
   const creatorJar = { ...jar };
   const creator = await (await request("me")).json();
+  assert.equal((await request("projects", draft, draftHeaders)).status, 409);
+  const creatorDraft = await request("projects", draft, {
+    ...draftHeaders,
+    "x-profile-id": creator.id,
+  });
+  assert.equal(creatorDraft.status, 201);
+  const otherId = (await creatorDraft.json()).id;
+  assert.notEqual(otherId, receipt.id);
+  assert.equal(
+    await Project.exists({ _id: otherId, workspaceId: owner.id }),
+    null,
+  );
   const users = "admin/users";
   const status = users + "/" + creator.id + "/status";
   const endSessions = users + "/" + creator.id + "/revoke-sessions";

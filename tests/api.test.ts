@@ -71,3 +71,26 @@ test("profile writes use access cookies and require account and CSRF headers", (
     }
   }
 });
+
+test("create project contract exposes only pilot settings", () => {
+  const spec = JSON.parse(
+    readFileSync(new URL("../docs/openapi.json", import.meta.url), "utf8"),
+  );
+  const request =
+    spec.paths["/projects"].post.requestBody.content["application/json"].schema;
+  const brief =
+    spec.components.schemas[request.properties.brief.$ref.split("/").pop()];
+  const settings = brief.properties.settings;
+  assert.equal(settings.additionalProperties, false);
+  assert.deepEqual(Object.keys(settings.properties).sort(), [
+    "aspectRatio",
+    "style",
+    "subtitles",
+    "targetSeconds",
+    "voiceId",
+  ]);
+  assert.deepEqual(settings.properties.voiceId.enum, [
+    "nPczCjzI2devNBz1zQrb",
+    "none",
+  ]);
+});

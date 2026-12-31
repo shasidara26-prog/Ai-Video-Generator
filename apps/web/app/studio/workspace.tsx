@@ -28,6 +28,8 @@ import { Security } from "./security";
 import { Members } from "./members";
 import { Team } from "./team";
 import { Profile } from "./profile";
+import { limits } from "../../../../packages/runtime/project";
+import { CreateProject } from "./create-project";
 import { Film } from "./film";
 const ideas = ["Product reveal", "Ocean documentary", "Excel tutorial"];
 const clips = [
@@ -50,6 +52,9 @@ const pages = [
   ["Team", Users],
   ["Settings", Settings],
 ] as const;
+function canLeave(message: string) {
+  return !message || window.confirm(message);
+}
 export function Workspace({
   user: account,
   onSaved,
@@ -63,12 +68,18 @@ export function Workspace({
 }) {
   const [local, setLocal] = useState(account);
   const user = demo ? local : account;
+  const leaveWarning = useRef("");
   const [settings, setSettings] = useState("");
   useEffect(() => {
     const sync = () => {
       const tab = window.location.hash.slice(1);
+      if (tab !== "create-project" && !canLeave(leaveWarning.current)) {
+        window.history.replaceState(null, "", "#create-project");
+        return;
+      }
       setSettings(
-        tab === "profile" ||
+        tab === "create-project" ||
+          tab === "profile" ||
           tab === "security" ||
           ((tab === "team" || tab === "members") && user.role === "admin")
           ? tab
@@ -80,22 +91,31 @@ export function Workspace({
     return () => window.removeEventListener("hashchange", sync);
   }, [user.role]);
   const activePage =
-    settings === "team" || settings === "members"
-      ? "Team"
-      : settings
-        ? "Settings"
-        : "Home";
-  function navigate(tab: "members" | "team" | "profile" | "security" | "home") {
+    settings === "create-project"
+      ? "Projects"
+      : settings === "team" || settings === "members"
+        ? "Team"
+        : settings
+          ? "Settings"
+          : "Home";
+  function navigate(
+    tab:
+      "create-project" | "members" | "team" | "profile" | "security" | "home",
+  ) {
+    if (tab !== "create-project") {
+      if (!canLeave(leaveWarning.current)) return false;
+      leaveWarning.current = "";
+    }
     setSettings(tab === "home" ? "" : tab);
     setMenu("");
     setDrawer(false);
     if (window.location.hash !== "#" + tab) window.location.hash = tab;
+    return true;
   }
   const [error, setError] = useState(""),
     [menu, setMenu] = useState(""),
     [busy, setBusy] = useState(false);
   const [brief, setBrief] = useState(""),
-    [preview, setPreview] = useState(""),
     [term, setTerm] = useState("");
   const [compact, setCompact] = useState(false),
     [drawer, setDrawer] = useState(false),
@@ -129,6 +149,7 @@ export function Workspace({
     };
   }, []);
   async function logout() {
+    if (!canLeave(leaveWarning.current)) return;
     setBusy(true);
     try {
       await post("logout");
@@ -137,6 +158,7 @@ export function Workspace({
       setBusy(false);
       return;
     }
+    leaveWarning.current = "";
     location.replace("/sign-in?signedout");
   }
   const toggle = (key: string) => setMenu(menu === key ? "" : key);
@@ -159,7 +181,10 @@ export function Workspace({
             <Menu size={20} />
           </button>
           <Logo />
-          <span>{activePage}</span>
+          <span>
+            {activePage}
+            {settings === "create-project" && " / Create project"}
+          </span>
         </div>
         <div ref={tools} className="inline-tools">
           <button
@@ -231,7 +256,7 @@ export function Workspace({
                       <button
                         key={x}
                         onClick={() => {
-                          navigate("home");
+                          if (!navigate("home")) return;
                           setBrief(x);
                           setMenu("");
                         }}
@@ -264,6 +289,7 @@ export function Workspace({
                 onClick={() => {
                   setDrawer(false);
                   if (name === "Team") navigate("team");
+                  else if (name === "Projects") navigate("create-project");
                   else if (name === "Home" || name === "Settings")
                     navigate(name === "Settings" ? "profile" : "home");
                   else setPanel(name);
@@ -279,7 +305,16 @@ export function Workspace({
           {(error || sessionError) && (
             <p role="alert">{error || sessionError}</p>
           )}
-          {activePage === "Team" && user.role === "admin" ? (
+          {settings === "create-project" ? (
+            <CreateProject
+              userId={user.id}
+              demo={demo}
+              leaveWarning={leaveWarning}
+              initial={{ brief, ratio, duration, voice, captions }}
+              onSaved={() => setBrief("")}
+              onCancel={() => navigate("home")}
+            />
+          ) : activePage === "Team" && user.role === "admin" ? (
             <div className="profile-page team-page">
               <h1>Team</h1>
               <div className="profile-tabs">
@@ -335,11 +370,19 @@ export function Workspace({
                 <div className="composer">
                   <h1>Create a video</h1>
                   <textarea
+                    maxLength={limits.content}
                     value={brief}
                     aria-label="Video brief"
                     onChange={(e) => setBrief(e.target.value)}
                     placeholder="Describe a video or paste a script…"
                   />
+                  {brief.length >= limits.content && (
+                    <p role="alert">
+                      Video brief limit reached (
+                      {limits.content.toLocaleString("en-US")} characters).
+                      Check the ending before continuing.
+                    </p>
+                  )}
                   <div className="options">
                     <select
                       aria-label="Aspect ratio"
@@ -375,16 +418,10 @@ export function Workspace({
                   </div>
                   <button
                     className="primary"
-                    onClick={() => {
-                      if (!brief.trim()) {
-                        setPanel("Templates");
-                        return;
-                      }
-                      setPreview(brief);
-                      setPanel("Draft");
-                    }}
+                    disabled={brief.length > limits.content}
+                    onClick={() => navigate("create-project")}
                   >
-                    Generate draft <ArrowRight size={17} />
+                    Create project <ArrowRight size={17} />
                   </button>
                 </div>
                 <Film />
@@ -427,7 +464,7 @@ export function Workspace({
       >
         <div className="panel-content">
           <div className="work-heading">
-            <h2>{panel === "Draft" ? "Draft preview" : panel}</h2>
+            <h2>{panel}</h2>
             <button aria-label="Close" onClick={() => setPanel("")}>
               <X size={20} />
             </button>
@@ -440,17 +477,6 @@ export function Workspace({
               playsInline
               src={"/media/" + clip.id + ".mp4"}
             />
-          ) : panel === "Draft" ? (
-            <article>
-              <p>{preview}</p>
-              <div>
-                {ratio} · {duration} · {voice || "No narration"} · Captions{" "}
-                {captions ? "on" : "off"}
-              </div>
-              <small>
-                Local brief only. Video generation and saving are coming later.
-              </small>
-            </article>
           ) : panel === "Templates" ? (
             <>
               <p>Choose a starting point for your video.</p>
@@ -459,7 +485,7 @@ export function Workspace({
                   className="row"
                   key={x}
                   onClick={() => {
-                    navigate("home");
+                    if (!navigate("home")) return;
                     setBrief(x);
                     setPanel("");
                   }}
@@ -471,6 +497,17 @@ export function Workspace({
             </>
           ) : panel === "Projects" || panel === "Media" ? (
             <>
+              {panel === "Projects" && (
+                <button
+                  className="row"
+                  onClick={() => {
+                    setPanel("");
+                    navigate("create-project");
+                  }}
+                >
+                  Create project <ArrowRight size={16} />
+                </button>
+              )}
               <p>Sample videos</p>
               {clips.map((c) => (
                 <button
